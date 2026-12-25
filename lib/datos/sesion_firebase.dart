@@ -17,7 +17,8 @@ class SesionFirebase implements Sesion {
   Future<void>? _inicioGoogle;
 
   @override
-  Stream<Usuario?> get usuario => _auth.authStateChanges().map(
+  // También avisa al cambiar el nombre.
+  Stream<Usuario?> get usuario => _auth.userChanges().map(
     (u) => u == null
         ? null
         : Usuario(id: u.uid, correo: u.email, nombre: u.displayName),
@@ -58,6 +59,10 @@ class SesionFirebase implements Sesion {
       GoogleAuthProvider.credential(idToken: cuenta.authentication.idToken),
     );
   });
+
+  @override
+  Future<void> cambiarNombre(String nombre) =>
+      _traducir(() => _auth.currentUser!.updateDisplayName(nombre));
 
   @override
   Future<void> recuperarClave(String correo) => _traducir(() async {

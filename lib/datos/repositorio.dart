@@ -40,6 +40,9 @@ abstract interface class Repositorio {
 
   /// Entra en la lista de ese código y devuelve su id.
   Future<String> unirse(String codigo, String nombre);
+
+  /// Cambia el nombre del usuario en las listas donde ya tiene uno.
+  Future<void> cambiarNombre(String nombre);
   Future<void> salirDeLista(String listaId);
 
   /// Anula también la invitación, para que no pueda volver con ella.

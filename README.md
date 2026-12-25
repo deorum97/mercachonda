@@ -68,6 +68,8 @@ reinstalar la app. Solo hace falta internet para entrar la primera vez.
 - **Compartir**: quien creó la lista genera un código, que caduca a los 7 días, y lo envía.
   La otra persona toca "Unirme a una lista" y lo escribe. Todos pueden cambiar la lista;
   solo quien la creó puede invitar, quitar a alguien o borrarla.
+- En el **perfil** se cambia el nombre que ven los demás y el modo claro u oscuro, y están la
+  versión, las novedades y las actualizaciones.
 - Los grupos se ordenan arrastrando, por ejemplo según se recorre la tienda.
 
 ## Cómo se plantea
@@ -96,6 +98,7 @@ lib/
   voz/         Dictado (interfaz) y su implementación con el móvil
   version/     Avisos de versión nueva, a partir de las Releases de GitHub
   pantallas/   Interfaz
+fuentes/       Letra Fredoka (licencia OFL)
 novedades.json Qué trae cada versión
 test/          Tests de lógica, datos y pantallas
 test_reglas/   Tests de las reglas de seguridad de Firestore

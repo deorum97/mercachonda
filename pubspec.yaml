@@ -71,6 +71,13 @@ flutter:
   uses-material-design: true
   assets:
     - novedades.json
+    - fuentes/OFL.txt
+  fonts:
+    - family: Fredoka
+      fonts:
+        - asset: fuentes/Fredoka-Regular.ttf
+        - asset: fuentes/Fredoka-SemiBold.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:

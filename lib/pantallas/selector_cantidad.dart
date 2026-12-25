@@ -39,7 +39,7 @@ class SelectorCantidad extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 40),
+              constraints: const BoxConstraints(minWidth: 44),
               child: Text(
                 '${formatearCantidad(cantidad)} ${unidad.etiqueta}',
                 textAlign: TextAlign.center,

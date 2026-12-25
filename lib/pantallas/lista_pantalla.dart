@@ -16,6 +16,7 @@ import 'comun.dart';
 import 'editar_articulo.dart';
 import 'fila_articulo.dart';
 import 'grupos_pantalla.dart';
+import 'tema.dart';
 import 'voz_hoja.dart';
 
 /// Contenido de una lista: pendientes por grupos y, al final, lo ya cogido.
@@ -287,14 +288,28 @@ class _ListaPantallaState extends State<ListaPantalla> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        for (final seccion in organizada.pendientes) ...[
-          if (seccion.grupo != null || lista.grupos.isNotEmpty)
-            _Titulo(seccion.grupo?.nombre ?? 'Sin grupo'),
-          for (final a in seccion.articulos) fila(a),
-        ],
-        if (cogidos.isNotEmpty) ...[
-          _Titulo(
-            'Cogido (${cogidos.length})',
+        for (final seccion in organizada.pendientes)
+          _Tarjeta(
+            key: ValueKey(seccion.grupo?.id ?? 'sin grupo'),
+            // Según su puesto en la lista de grupos, para que no cambie de
+            // color cuando otro se queda vacío.
+            colores: switch (seccion.grupo) {
+              null => ColorTarjeta.neutro(context),
+              final grupo => ColorTarjeta.de(
+                context,
+                lista.grupos.indexOf(grupo),
+              ),
+            },
+            titulo: seccion.grupo != null || lista.grupos.isNotEmpty
+                ? seccion.grupo?.nombre ?? 'Sin grupo'
+                : null,
+            filas: [for (final a in seccion.articulos) fila(a)],
+          ),
+        if (cogidos.isNotEmpty)
+          _Tarjeta(
+            key: const ValueKey('cogido'),
+            colores: ColorTarjeta.neutro(context),
+            titulo: 'Cogido (${cogidos.length})',
             menu: PopupMenuButton<void Function()>(
               tooltip: 'Opciones de lo cogido',
               onSelected: (accion) => accion(),
@@ -309,40 +324,56 @@ class _ListaPantallaState extends State<ListaPantalla> {
                 ),
               ],
             ),
+            filas: [for (final a in cogidos) fila(a)],
           ),
-          for (final a in cogidos) fila(a),
-        ],
       ],
     );
   }
 }
 
-class _Titulo extends StatelessWidget {
-  const _Titulo(this.texto, {this.menu});
+class _Tarjeta extends StatelessWidget {
+  const _Tarjeta({
+    super.key,
+    required this.colores,
+    required this.titulo,
+    required this.filas,
+    this.menu,
+  });
 
-  final String texto;
+  final ColorTarjeta colores;
+  final String? titulo;
   final Widget? menu;
+  final List<Widget> filas;
 
   @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 4, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              texto,
-              style: tema.textTheme.titleSmall?.copyWith(
-                color: tema.colorScheme.primary,
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+    color: colores.fondo,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (titulo case final titulo?)
+          Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(
+                    titulo,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: colores.titulo,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              ?menu,
+            ],
           ),
-          ?menu,
-        ],
-      ),
-    );
-  }
+        ...filas,
+      ],
+    ),
+  );
 }
 
 class _BarraTotal extends StatelessWidget {
@@ -364,7 +395,9 @@ class _BarraTotal extends StatelessWidget {
           Expanded(child: Text(detalles, style: tema.textTheme.bodySmall)),
           Text(
             'Total: ${formatearPrecio(total.total)}',
-            style: tema.textTheme.titleMedium,
+            style: tema.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

@@ -164,6 +164,24 @@ class RepositorioFirebase implements Repositorio {
   }
 
   @override
+  Future<void> cambiarNombre(String nombre) async {
+    final listas = await _listas
+        .where('miembros', arrayContains: _usuarioId)
+        .get();
+    await _porLotes(
+      [
+        for (final d in listas.docs)
+          if ((d.data()['nombres'] as Map?)?.containsKey(_usuarioId) ?? false)
+            d.reference,
+      ],
+      (lote, ref) => lote.update(ref, {
+        'nombres.$_usuarioId': nombre,
+        'modificado': FieldValue.serverTimestamp(),
+      }),
+    );
+  }
+
+  @override
   Future<void> salirDeLista(String listaId) =>
       _listas.doc(listaId).update(_sin(_usuarioId));
 

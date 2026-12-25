@@ -166,10 +166,14 @@ class _BarraAnadirState extends State<BarraAnadir> {
                     maxLength: 100,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Añadir producto',
                       counterText: '',
-                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
                       isDense: true,
                     ),
                     onChanged: (_) => setState(() {}),

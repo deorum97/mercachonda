@@ -5,6 +5,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mercachonda/ajustes.dart';
 import 'package:mercachonda/app.dart';
 import 'package:mercachonda/datos/conexion_firebase.dart';
 import 'package:mercachonda/datos/repositorio.dart';
@@ -14,9 +15,11 @@ import 'package:mercachonda/modelo/articulo.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
 import 'package:mercachonda/modelo/producto.dart';
 import 'package:mercachonda/modelo/unidad.dart';
+import 'package:mercachonda/pantallas/tema.dart';
 import 'package:mercachonda/version/actualizaciones.dart';
 import 'package:mercachonda/version/version.dart';
 import 'package:mercachonda/voz/dictado.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   // Un toque que cae sobre otro elemento debe hacer fallar el test.
@@ -29,7 +32,11 @@ void main() {
   late _SesionFalsa sesion;
   late _ActualizacionesFalsas actualizaciones;
 
+  late Ajustes ajustes;
+
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    ajustes = Ajustes();
     db = FakeFirebaseFirestore();
     repo = RepositorioFirebase(db, 'ana');
     dictado = _DictadoFalso();
@@ -47,6 +54,7 @@ void main() {
         conectar: () async => sesion,
         dictado: dictado,
         actualizaciones: actualizaciones,
+        ajustes: ajustes,
       ),
     );
     await t.pumpAndSettle();
@@ -293,6 +301,71 @@ void main() {
     expect(find.text('Aún no tienes listas'), findsOneWidget);
   });
 
+  testWidgets('cambiar el nombre en el perfil llega a las listas', (t) async {
+    await t.runAsync(() async {
+      await repo.crearLista('l1', 'Casa');
+      await repo.crearLista('l2', 'Sin compartir');
+      await repo.invitar((await repo.lista('l1').first)!, 'Ana');
+    });
+    await abrir(t);
+    await t.tap(find.byTooltip('Perfil'));
+    await t.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
+    Future<void> cambiar(String nombre) async {
+      await t.tap(find.byTooltip('Cambiar nombre'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), nombre);
+      await t.tap(find.text('Guardar'));
+      await t.pumpAndSettle();
+    }
+
+    sesion.fallo = FalloSesion.sinConexion;
+    await cambiar('Otra');
+    expect(find.textContaining('Hace falta internet'), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    sesion.fallo = null;
+    await cambiar('Anita');
+    expect(find.text('Anita'), findsOneWidget);
+    final listas = (await t.runAsync(() => repo.listas().first))!;
+    expect(listas.map((l) => l.nombres['ana']), ['Anita', null]);
+  });
+
+  testWidgets('elegir modo oscuro se aplica y se recuerda', (t) async {
+    await abrir(t);
+    await t.tap(find.byTooltip('Perfil'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Oscuro'));
+    await t.pumpAndSettle();
+    expect(
+      Theme.of(t.element(find.text('Oscuro'))).brightness,
+      Brightness.dark,
+    );
+    expect((await Ajustes.cargar()).value, ThemeMode.dark);
+  });
+
+  test('los textos se leen sobre todos los colores', () {
+    double contraste(Color a, Color b) {
+      final (x, y) = (a.computeLuminance(), b.computeLuminance());
+      return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
+    }
+
+    for (final (brillo, tarjetas) in [
+      (Brightness.light, ColorTarjeta.claros),
+      (Brightness.dark, ColorTarjeta.oscuros),
+    ]) {
+      final colores = crearTema(brillo).colorScheme;
+      for (final t in tarjetas) {
+        for (final texto in [
+          t.titulo,
+          colores.onSurface,
+          colores.onSurfaceVariant,
+        ]) {
+          expect(contraste(t.fondo, texto), greaterThan(4.5), reason: '$t');
+        }
+      }
+    }
+  });
+
   testWidgets('crear un grupo, sin repetir nombres', (t) async {
     await abrirCasa(t);
     await t.tap(find.byTooltip('Grupos'));
@@ -323,6 +396,7 @@ void main() {
         conectar: () async => ++intentos == 1 ? throw Exception() : sesion,
         dictado: dictado,
         actualizaciones: actualizaciones,
+        ajustes: ajustes,
       ),
     );
     await t.pumpAndSettle();
@@ -337,6 +411,7 @@ void main() {
         conectar: () async => throw FirebaseSinConfigurar(),
         dictado: dictado,
         actualizaciones: actualizaciones,
+        ajustes: ajustes,
       ),
     );
     await t.pumpAndSettle();
@@ -410,9 +485,11 @@ void main() {
 
     testWidgets('cerrar sesión vuelve al acceso', (t) async {
       await abrir(t);
-      await t.tap(find.byTooltip('Cuenta'));
+      await t.tap(find.byTooltip('Perfil'));
       await t.pumpAndSettle();
       expect(find.text('ana@example.com'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Cerrar sesión'), 100);
+      await t.pumpAndSettle();
       await tocar(t, 'Cerrar sesión');
       await t.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
       await t.pumpAndSettle();
@@ -513,7 +590,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
 
       // Desde el menú se puede cambiar de idea.
-      await t.tap(find.byTooltip('Cuenta'));
+      await t.tap(find.byTooltip('Perfil'));
       await t.pumpAndSettle();
       await t.tap(find.text('Buscar actualizaciones'));
       await t.pumpAndSettle();
@@ -561,18 +638,17 @@ void main() {
 
     testWidgets('ver las novedades desde el perfil', (t) async {
       await abrir(t);
-      await t.tap(find.byTooltip('Cuenta'));
+      await t.tap(find.byTooltip('Perfil'));
       await t.pumpAndSettle();
       await t.tap(find.text('Novedades'));
       await t.pumpAndSettle();
-      expect(find.text('Tienes la versión 1.1.0'), findsOneWidget);
       expect(find.text('Avisos'), findsOneWidget);
       expect(find.text('Listas'), findsOneWidget);
     });
 
     testWidgets('buscar desde el menú estando al día', (t) async {
       await abrir(t);
-      await t.tap(find.byTooltip('Cuenta'));
+      await t.tap(find.byTooltip('Perfil'));
       await t.pumpAndSettle();
       await t.tap(find.text('Buscar actualizaciones'));
       await t.pumpAndSettle();
@@ -702,6 +778,12 @@ class _SesionFalsa implements Sesion {
 
   @override
   Future<void> entrarConGoogle() => _anotar('google');
+
+  @override
+  Future<void> cambiarNombre(String nombre) async {
+    if (fallo case final f?) throw f;
+    cambiar(Usuario(id: _ana.id, correo: _ana.correo, nombre: nombre));
+  }
 
   @override
   Future<void> recuperarClave(String correo) =>

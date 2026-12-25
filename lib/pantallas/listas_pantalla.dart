@@ -1,16 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ajustes.dart';
 import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
 import '../logica/texto.dart';
 import '../modelo/lista_compra.dart';
 import '../version/actualizaciones.dart';
 import '../voz/dictado.dart';
-import 'aviso_version.dart';
 import 'compartir_pantalla.dart';
 import 'comun.dart';
 import 'lista_pantalla.dart';
-import 'novedades_pantalla.dart';
+import 'perfil_pantalla.dart';
+import 'tema.dart';
 import 'unirse_dialogo.dart';
 
 /// "Mis listas".
@@ -21,12 +22,14 @@ class ListasPantalla extends StatefulWidget {
     required this.usuario,
     required this.dictado,
     required this.actualizaciones,
+    required this.ajustes,
   });
 
   final Sesion sesion;
   final Usuario usuario;
   final Dictado dictado;
   final Actualizaciones actualizaciones;
+  final Ajustes ajustes;
 
   @override
   State<ListasPantalla> createState() => _ListasPantallaState();
@@ -68,10 +71,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
       builder: (_) => UnirseDialogo(
         repo: _repo,
         // El que ya se usa en otra lista o, si no, el de Google.
-        nombre:
-            listas.map((l) => l.nombres[_yo]).nonNulls.firstOrNull ??
-            widget.usuario.nombre ??
-            '',
+        nombre: nombreEnListas(listas, _yo) ?? widget.usuario.nombre ?? '',
       ),
     );
     if (id != null && mounted) _abrir(id);
@@ -118,58 +118,28 @@ class _ListasPantallaState extends State<ListasPantalla> {
     guardar(context, _repo.borrarLista(lista.id));
   }
 
-  void _verNovedades() => Navigator.push(
+  void _abrirPerfil() => Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) =>
-          NovedadesPantalla(actualizaciones: widget.actualizaciones),
+      builder: (_) => PerfilPantalla(
+        sesion: widget.sesion,
+        usuario: widget.usuario,
+        repo: _repo,
+        ajustes: widget.ajustes,
+        actualizaciones: widget.actualizaciones,
+      ),
     ),
   );
-
-  Future<void> _salir() async {
-    final seguro = await confirmar(
-      context,
-      titulo: '¿Cerrar sesión?',
-      texto:
-          'Tus listas seguirán guardadas en tu cuenta. Si has hecho cambios '
-          'sin conexión, conéctate antes para que se envíen.',
-      accion: 'Cerrar sesión',
-    );
-    if (!seguro || !mounted) return;
-    final mensajes = ScaffoldMessenger.of(context);
-    try {
-      await widget.sesion.salir();
-    } on FalloSesion {
-      mensajes.showSnackBar(
-        const SnackBar(content: Text('No se ha podido cerrar la sesión.')),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Mis listas'),
       actions: [
-        PopupMenuButton<void Function()>(
-          tooltip: 'Cuenta',
+        IconButton(
+          tooltip: 'Perfil',
+          onPressed: _abrirPerfil,
           icon: const Icon(Icons.account_circle_outlined),
-          onSelected: (accion) => accion(),
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              enabled: false,
-              child: Text(
-                widget.usuario.correo ?? widget.usuario.nombre ?? 'Tu cuenta',
-              ),
-            ),
-            PopupMenuItem(
-              value: () =>
-                  buscarActualizaciones(context, widget.actualizaciones),
-              child: const Text('Buscar actualizaciones'),
-            ),
-            PopupMenuItem(value: _verNovedades, child: const Text('Novedades')),
-            PopupMenuItem(value: _salir, child: const Text('Cerrar sesión')),
-          ],
         ),
       ],
     ),
@@ -195,9 +165,9 @@ class _ListasPantallaState extends State<ListasPantalla> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
           children: [
-            for (final lista in listas)
+            for (final (i, lista) in listas.indexed)
               Card(
-                clipBehavior: Clip.antiAlias,
+                color: ColorTarjeta.de(context, i).fondo,
                 child: ListTile(
                   leading: const Icon(Icons.shopping_basket_outlined),
                   title: Text(lista.nombre),

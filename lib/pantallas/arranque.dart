@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ajustes.dart';
 import '../datos/conexion_firebase.dart';
 import '../datos/sesion.dart';
 import '../version/actualizaciones.dart';
@@ -17,11 +18,13 @@ class Arranque extends StatefulWidget {
     required this.conectar,
     required this.dictado,
     required this.actualizaciones,
+    required this.ajustes,
   });
 
   final Future<Sesion> Function() conectar;
   final Dictado dictado;
   final Actualizaciones actualizaciones;
+  final Ajustes ajustes;
 
   @override
   State<Arranque> createState() => _ArranqueState();
@@ -112,6 +115,7 @@ class _ArranqueState extends State<Arranque> {
         usuario: usuario,
         dictado: widget.dictado,
         actualizaciones: widget.actualizaciones,
+        ajustes: widget.ajustes,
       ),
     };
   }

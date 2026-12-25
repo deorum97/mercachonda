@@ -35,6 +35,9 @@ abstract interface class Sesion {
   /// No hace nada si la persona cierra la ventana de Google.
   Future<void> entrarConGoogle();
 
+  /// Nombre de la cuenta. Necesita conexión.
+  Future<void> cambiarNombre(String nombre);
+
   /// Envía un correo para elegir otra contraseña.
   Future<void> recuperarClave(String correo);
   Future<void> salir();

@@ -9,6 +9,10 @@ class Grupo {
   final int orden;
 }
 
+/// El nombre que ya usa [usuarioId] en alguna de sus listas compartidas.
+String? nombreEnListas(List<ListaCompra> listas, String usuarioId) =>
+    listas.map((l) => l.nombres[usuarioId]).nonNulls.firstOrNull;
+
 class ListaCompra {
   const ListaCompra({
     required this.id,
