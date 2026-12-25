@@ -8,16 +8,24 @@ import '../modelo/articulo.dart';
 import '../modelo/lista_compra.dart';
 import '../modelo/producto.dart';
 import 'barra_anadir.dart';
+import '../voz/dictado.dart';
 import 'comun.dart';
 import 'editar_articulo.dart';
 import 'fila_articulo.dart';
 import 'grupos_pantalla.dart';
+import 'voz_hoja.dart';
 
 /// Contenido de una lista: pendientes por grupos y, al final, lo ya cogido.
 class ListaPantalla extends StatefulWidget {
-  const ListaPantalla({super.key, required this.repo, required this.listaId});
+  const ListaPantalla({
+    super.key,
+    required this.repo,
+    required this.dictado,
+    required this.listaId,
+  });
 
   final Repositorio repo;
+  final Dictado dictado;
   final String listaId;
 
   @override
@@ -134,6 +142,31 @@ class _ListaPantallaState extends State<ListaPantalla> {
     if (cambiado != null && mounted) _editar(lista, cambiado);
   }
 
+  Future<void> _hablar(
+    ListaCompra lista,
+    List<Articulo> actuales,
+    Map<String, Producto> productos,
+  ) async {
+    FocusScope.of(context).unfocus();
+    final dichos = await showModalBottomSheet<List<Articulo>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => VozHoja(
+        dictado: widget.dictado,
+        grupos: lista.grupos,
+        productos: productos,
+        // Lo que ya está en la lista manda, para sumar en vez de duplicar.
+        enLista: [for (final a in actuales) a.nombre],
+      ),
+    );
+    if (dichos == null || !mounted) return;
+    for (final articulo in dichos) {
+      _anadir(lista, actuales, articulo);
+    }
+  }
+
   void _abrirGrupos() => Navigator.push(
     context,
     MaterialPageRoute<void>(
@@ -201,6 +234,11 @@ class _ListaPantallaState extends State<ListaPantalla> {
                         grupos: lista.grupos,
                         productos: productos.data ?? const {},
                         alAnadir: (nuevo) => _anadir(lista, articulos, nuevo),
+                        alHablar: () => _hablar(
+                          lista,
+                          articulos,
+                          productos.data ?? const {},
+                        ),
                       ),
                     ),
                 ],
@@ -217,7 +255,8 @@ class _ListaPantallaState extends State<ListaPantalla> {
       return const Aviso(
         icono: Icons.playlist_add,
         titulo: 'La lista está vacía',
-        texto: 'Escribe abajo lo que quieres comprar.',
+        texto:
+            'Escribe abajo lo que quieres comprar o toca el micrófono y dilo.',
       );
     }
     final organizada = organizar(lista.grupos, articulos);

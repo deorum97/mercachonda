@@ -12,3 +12,5 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+# Clave solo para los APK de prueba; la de Google Play no debe subirse nunca.
+!/app/desarrollo.jks

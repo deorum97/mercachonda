@@ -33,11 +33,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Clave fija de pruebas: Android solo actualiza una app si la firma no cambia.
+        create("desarrollo") {
+            storeFile = file("desarrollo.jks")
+            storePassword = "android"
+            keyAlias = "desarrollo"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("desarrollo")
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // TODO: usar una clave privada antes de publicar en Google Play.
+            signingConfig = signingConfigs.getByName("desarrollo")
         }
     }
 }

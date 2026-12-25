@@ -2,14 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/conexion_firebase.dart';
 import '../datos/repositorio.dart';
+import '../voz/dictado.dart';
 import 'comun.dart';
 import 'listas_pantalla.dart';
 
 /// Conecta con los datos y, si no puede, explica por qué y deja reintentar.
 class Arranque extends StatefulWidget {
-  const Arranque({super.key, required this.conectar});
+  const Arranque({super.key, required this.conectar, required this.dictado});
 
   final Future<Repositorio> Function() conectar;
+  final Dictado dictado;
 
   @override
   State<Arranque> createState() => _ArranqueState();
@@ -34,7 +36,9 @@ class _ArranqueState extends State<Arranque> {
       if (estado.connectionState != ConnectionState.done) {
         return const Scaffold(body: Cargando());
       }
-      if (estado.data case final repo?) return ListasPantalla(repo: repo);
+      if (estado.data case final repo?) {
+        return ListasPantalla(repo: repo, dictado: widget.dictado);
+      }
       if (estado.error is FirebaseSinConfigurar) {
         return const Scaffold(
           body: Aviso(

@@ -3,6 +3,15 @@
 Aplicación móvil para hacer la lista de la compra: apuntas lo que quieres, por
 teclado o por voz, y lo vas tachando según lo coges.
 
+## Descargar
+
+**[Última versión para Android](https://github.com/deorum97/mercachonda/releases/latest)**:
+abre el enlace en el móvil, descarga `mercachonda.apk` y ábrelo. Android pedirá
+permiso para instalar aplicaciones desde el navegador. El repositorio es privado, así
+que hay que haber entrado en GitHub.
+
+Las versiones nuevas se instalan encima, sin perder las listas.
+
 ## Qué se quiere
 
 - Varias listas ("Mercadona", "Casa"...), con productos que se marcan y desmarcan.
@@ -20,7 +29,7 @@ Primero para Android; iPhone, más adelante.
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1. App básica | Listas, grupos, productos por teclado, cantidades y tachar | Hecha |
-| 2. Voz | Dictado en español, interpretación y confirmación antes de añadir | Pendiente |
+| 2. Voz | Dictado en español, interpretación y confirmación antes de añadir | Hecha, falta probarla en un móvil |
 | 3. Login | Correo y Google, sin perder las listas de la cuenta anónima | Pendiente |
 | 4. Compartir | Invitaciones, miembros y cambios en tiempo real | Pendiente |
 | 5. Publicación | Icono, firma, pruebas y Google Play | Pendiente |
@@ -33,6 +42,9 @@ desinstala la app o se borran sus datos, se pierde el acceso a las listas**.
 - **Tocar** un producto lo tacha y lo baja a "Cogido"; tocarlo otra vez lo devuelve.
 - **Mantener pulsado**, o tocar la cantidad, abre la edición: nombre, cantidad, unidad y grupo.
 - **Deslizar** a la izquierda lo borra, con opción de deshacer.
+- El **micrófono** escucha, enseña lo entendido para corregirlo y solo entonces lo añade.
+  Entiende frases como "medio kilo de fresas", "una docena de huevos" o "cuarto y mitad
+  de jamón", y separa los productos aunque se digan seguidos.
 - Repetir un producto pendiente suma la cantidad en vez de duplicarlo.
 - La app recuerda la unidad y el grupo de cada producto y los propone la próxima vez.
 - Los grupos se ordenan arrastrando, por ejemplo según se recorre la tienda.
@@ -42,6 +54,8 @@ desinstala la app o se borran sus datos, se pierde el acceso a las listas**.
 - **Flutter**: un solo código que servirá después para iPhone.
 - **Firebase** (plan gratuito Spark): Authentication para los usuarios y Firestore
   para los datos, que ya resuelve el tiempo real y el uso sin cobertura.
+- **Voz**: el reconocimiento del propio móvil (`speech_to_text`), sin coste. Según el
+  móvil puede necesitar internet. La frase la interpreta la propia app.
 - **Sin Rust por ahora**: su sitio natural sería el servidor, y ese papel lo hace
   Firebase. Se puede retomar si se pasa a un servidor propio.
 
@@ -56,8 +70,9 @@ las cuentas.
 ```
 lib/
   modelo/      Listas, grupos, artículos, unidades
-  logica/      Agrupar, comparar nombres, cantidades (sin Flutter ni Firebase)
+  logica/      Agrupar, comparar nombres, cantidades, interpretar frases (sin Flutter ni Firebase)
   datos/       Repositorio (interfaz) y su implementación con Firebase
+  voz/         Dictado (interfaz) y su implementación con el móvil
   pantallas/   Interfaz
 test/          Tests de lógica, datos y pantallas
 test_reglas/   Tests de las reglas de seguridad de Firestore
@@ -110,14 +125,21 @@ de desarrollo, porque la conexión no va cifrada.
    cercana, como `europe-southwest1` (Madrid): **no se puede cambiar después**.
 3. **Authentication** → método de acceso → activa **Anónimo**.
 4. Añade una app de Android con el identificador `com.deorum97.mercachonda`, descarga
-   `google-services.json` y guárdalo en `android/app/`. Git lo ignora.
+   `google-services.json` y súbelo a `android/app/`. No es una contraseña: va dentro de
+   cualquier app de Android, y lo que protege los datos son las reglas.
 5. Publica las reglas: pega `firestore.rules` en Firestore → Reglas, o ejecuta
    `firebase login` y `firebase deploy --only firestore:rules --project <id>`.
    Sin este paso la app no puede leer ni guardar nada.
-6. Con el móvil conectado, `flutter run`. Para generar el instalable:
+6. Al subir el archivo, GitHub genera un APK ya conectado a Firebase. Para hacerlo a mano:
 
    ```sh
    flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
    ```
 
-   De momento se firma con la clave de desarrollo; la definitiva llegará en la fase 5.
+### APK automático
+
+Cada cambio en la rama principal pasa por `.github/workflows/apk.yml`: comprueba el
+código, pasa los tests y publica el APK en Releases.
+
+Se firma con `android/app/desarrollo.jks`, una clave fija **solo para pruebas** que permite
+actualizar sin desinstalar. Para Google Play habrá que crear otra y no subirla nunca (fase 5).

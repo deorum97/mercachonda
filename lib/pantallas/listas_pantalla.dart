@@ -3,14 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/repositorio.dart';
 import '../logica/texto.dart';
 import '../modelo/lista_compra.dart';
+import '../voz/dictado.dart';
 import 'comun.dart';
 import 'lista_pantalla.dart';
 
 /// "Mis listas".
 class ListasPantalla extends StatefulWidget {
-  const ListasPantalla({super.key, required this.repo});
+  const ListasPantalla({super.key, required this.repo, required this.dictado});
 
   final Repositorio repo;
+  final Dictado dictado;
 
   @override
   State<ListasPantalla> createState() => _ListasPantallaState();
@@ -22,7 +24,11 @@ class _ListasPantallaState extends State<ListasPantalla> {
   void _abrir(String id) => Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) => ListaPantalla(repo: widget.repo, listaId: id),
+      builder: (_) => ListaPantalla(
+        repo: widget.repo,
+        dictado: widget.dictado,
+        listaId: id,
+      ),
     ),
   );
 

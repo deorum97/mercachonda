@@ -51,4 +51,3 @@ app.*.map.json
 node_modules/
 *-debug.log
 .firebaserc
-/android/app/google-services.json

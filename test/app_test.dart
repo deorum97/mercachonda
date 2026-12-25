@@ -6,6 +6,9 @@ import 'package:mercachonda/datos/conexion_firebase.dart';
 import 'package:mercachonda/datos/repositorio_firebase.dart';
 import 'package:mercachonda/modelo/articulo.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
+import 'package:mercachonda/modelo/producto.dart';
+import 'package:mercachonda/modelo/unidad.dart';
+import 'package:mercachonda/voz/dictado.dart';
 
 void main() {
   // Un toque que cae sobre otro elemento debe hacer fallar el test.
@@ -13,14 +16,21 @@ void main() {
 
   late RepositorioFirebase repo;
 
-  setUp(() => repo = RepositorioFirebase(FakeFirebaseFirestore(), 'ana'));
+  late _DictadoFalso dictado;
+
+  setUp(() {
+    repo = RepositorioFirebase(FakeFirebaseFirestore(), 'ana');
+    dictado = _DictadoFalso();
+  });
 
   Future<void> abrir(WidgetTester t) async {
     // Tamaño de un móvil pequeño, para detectar desbordamientos.
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MercachondaApp(conectar: () async => repo));
+    await t.pumpWidget(
+      MercachondaApp(conectar: () async => repo, dictado: dictado),
+    );
     await t.pumpAndSettle();
   }
 
@@ -173,6 +183,7 @@ void main() {
     await t.pumpWidget(
       MercachondaApp(
         conectar: () async => ++intentos == 1 ? throw Exception() : repo,
+        dictado: dictado,
       ),
     );
     await t.pumpAndSettle();
@@ -183,9 +194,119 @@ void main() {
 
   testWidgets('sin google-services.json se dice qué falta', (t) async {
     await t.pumpWidget(
-      MercachondaApp(conectar: () async => throw FirebaseSinConfigurar()),
+      MercachondaApp(
+        conectar: () async => throw FirebaseSinConfigurar(),
+        dictado: dictado,
+      ),
     );
     await t.pumpAndSettle();
     expect(find.text('Falta configurar Firebase'), findsOneWidget);
   });
+
+  group('voz', () {
+    Future<void> hablar(WidgetTester t, String frase) async {
+      dictado.alOir(frase);
+      await t.pump();
+      dictado.alTerminar(null);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('dictar, corregir y añadir', (t) async {
+      await repo.recordarProducto(
+        const Producto(
+          nombre: 'Tomates',
+          unidad: Unidad.kilo,
+          grupo: 'Frutería',
+        ),
+      );
+      await abrirCasa(t);
+      await anadir(t, 'Leche');
+      await t.tap(find.byTooltip('Añadir hablando'));
+      await t.pumpAndSettle();
+      expect(find.text('Te escucho'), findsOneWidget);
+
+      dictado.alOir('dos leches');
+      await t.pump();
+      expect(find.text('dos leches'), findsOneWidget);
+      await hablar(t, 'dos leches tomates y pan');
+      // Todavía no se ha guardado nada.
+      expect(await articulos(t), hasLength(1));
+      expect(find.text('Añadir 3 productos'), findsOneWidget);
+
+      await t.tap(find.byTooltip('Descartar Pan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Decir más'));
+      await t.pumpAndSettle();
+      await hablar(t, 'una leche y huevos');
+      await t.tap(find.text('Añadir 3 productos'));
+      await t.pumpAndSettle();
+
+      final guardados = {
+        for (final a in await articulos(t))
+          a.nombre: (a.cantidad, a.unidad, a.grupoId),
+      };
+      expect(guardados, {
+        // La que había, más las dos y una dichas.
+        'Leche': (4.0, Unidad.unidad, null),
+        'Tomates': (1.0, Unidad.kilo, 'f'),
+        'Huevos': (1.0, Unidad.unidad, null),
+      });
+    });
+
+    testWidgets('explica los fallos y deja volver a hablar', (t) async {
+      await abrirCasa(t);
+      await t.tap(find.byTooltip('Añadir hablando'));
+      await t.pumpAndSettle();
+      dictado.alTerminar(FalloVoz.sinPermiso);
+      await t.pumpAndSettle();
+      expect(find.textContaining('no tiene permiso'), findsOneWidget);
+      await t.tap(find.text('Volver a hablar'));
+      await t.pumpAndSettle();
+      await hablar(t, 'por favor');
+      expect(find.text('No he entendido ningún producto.'), findsOneWidget);
+    });
+
+    testWidgets('una lista larga cabe en un móvil pequeño', (t) async {
+      await abrirCasa(t);
+      await t.tap(find.byTooltip('Añadir hablando'));
+      await t.pumpAndSettle();
+      await hablar(
+        t,
+        'pan leche huevos arroz café azúcar sal harina miel queso pollo '
+        'atún uvas peras limones patatas',
+      );
+      expect(find.text('Añadir 16 productos'), findsOneWidget);
+    });
+
+    testWidgets('cerrar la hoja deja de escuchar', (t) async {
+      await abrirCasa(t);
+      await t.tap(find.byTooltip('Añadir hablando'));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(180, 20));
+      await t.pumpAndSettle();
+      expect(dictado.cancelado, isTrue);
+      expect(await articulos(t), isEmpty);
+    });
+  });
+}
+
+class _DictadoFalso implements Dictado {
+  late void Function(String) alOir;
+  late void Function(FalloVoz?) alTerminar;
+  bool cancelado = false;
+
+  @override
+  Future<void> empezar({
+    required void Function(String texto) alOir,
+    required void Function(FalloVoz? fallo) alTerminar,
+  }) async {
+    this.alOir = alOir;
+    this.alTerminar = alTerminar;
+  }
+
+  @override
+  Future<void> parar() async => alTerminar(null);
+
+  @override
+  Future<void> cancelar() async => cancelado = true;
 }

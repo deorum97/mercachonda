@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'datos/conexion_firebase.dart';
+import 'voz/dictado_movil.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MercachondaApp(conectar: conectarFirebase));
+  runApp(MercachondaApp(conectar: conectarFirebase, dictado: DictadoMovil()));
 }

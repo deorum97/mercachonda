@@ -16,11 +16,13 @@ class BarraAnadir extends StatefulWidget {
     required this.grupos,
     required this.productos,
     required this.alAnadir,
+    required this.alHablar,
   });
 
   final List<Grupo> grupos;
   final Map<String, Producto> productos;
   final ValueChanged<Articulo> alAnadir;
+  final VoidCallback alHablar;
 
   @override
   State<BarraAnadir> createState() => _BarraAnadirState();
@@ -174,9 +176,11 @@ class _BarraAnadirState extends State<BarraAnadir> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  tooltip: 'Añadir a la lista',
-                  onPressed: escribiendo ? _anadir : null,
-                  icon: const Icon(Icons.arrow_upward),
+                  tooltip: escribiendo
+                      ? 'Añadir a la lista'
+                      : 'Añadir hablando',
+                  onPressed: escribiendo ? _anadir : widget.alHablar,
+                  icon: Icon(escribiendo ? Icons.arrow_upward : Icons.mic),
                 ),
               ],
             ),
