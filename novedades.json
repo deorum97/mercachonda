@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.6.0",
+    "novedades": [
+      "Nuevo aspecto: cada grupo y cada lista tienen su color, y las cantidades se leen mejor.",
+      "Modo claro, oscuro o automático, a elegir en tu perfil.",
+      "Nueva pantalla de perfil: cambia el nombre que ven los demás y consulta la versión, las novedades y las actualizaciones.",
+      "La app estrena icono."
+    ]
+  },
+  {
     "version": "1.5.0",
     "novedades": [
       "Comparte tus listas: crea un código, envíalo y los cambios de todos se ven al momento.",

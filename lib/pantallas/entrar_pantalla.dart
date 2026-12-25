@@ -117,12 +117,12 @@ class _EntrarPantallaState extends State<EntrarPantalla> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.shopping_basket_outlined,
-                        size: 56,
-                        color: tema.colorScheme.primary,
+                      Image.asset(
+                        'imagenes/icono.png',
+                        height: 96,
+                        excludeFromSemantics: true,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       Text(
                         'Mercachonda',
                         style: tema.textTheme.headlineMedium,
