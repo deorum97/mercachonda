@@ -17,6 +17,7 @@ Descárgala solo desde aquí.
 
 | Versión | Qué trajo |
 |---|---|
+| [1.3.0](https://github.com/deorum97/mercachonda/releases/tag/v1.3.0) | Novedades en el menú del perfil y tras actualizar; el aviso de versión nueva es más fiable |
 | [1.2.0](https://github.com/deorum97/mercachonda/releases/tag/v1.2.0) | Precios de los productos, total de la lista y de lo cogido |
 | [1.1.0](https://github.com/deorum97/mercachonda/releases/tag/v1.1.0) | Aviso de versión nueva con sus novedades al abrir la app, y búsqueda de actualizaciones desde el menú de la cuenta |
 | [1.0.0 (4)](https://github.com/deorum97/mercachonda/releases/tag/apk-4) | Entrar con correo y contraseña o con Google, recuperar la contraseña y cerrar sesión. Primera que guarda listas |
@@ -89,7 +90,7 @@ lib/
   voz/         Dictado (interfaz) y su implementación con el móvil
   version/     Avisos de versión nueva, a partir de las Releases de GitHub
   pantallas/   Interfaz
-novedades/     Qué trae cada versión
+novedades.json Qué trae cada versión
 test/          Tests de lógica, datos y pantallas
 test_reglas/   Tests de las reglas de seguridad de Firestore
 firestore.rules
@@ -144,8 +145,8 @@ publicarlas en la [consola](https://console.firebase.google.com/project/mercacho
 ### Publicar una versión
 
 1. Sube el número en `version:` de `pubspec.yaml`.
-2. Escribe las novedades en `novedades/<versión>.md`, una por línea con `- `. Es lo que
-   enseña la app.
+2. Añade la versión y sus novedades al principio de `novedades.json`. Es lo que enseña la
+   app, y con lo que las versiones instaladas saben que hay otra.
 3. Añade la versión a la tabla de arriba.
 
 Al llegar a la rama principal, `.github/workflows/apk.yml` pasa los tests y publica el APK.

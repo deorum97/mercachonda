@@ -8,22 +8,13 @@ import 'package:mercachonda/version/actualizaciones_github.dart';
 import 'package:mercachonda/version/version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-Map<String, Object?> release(
-  String tag, {
-  String? body = '- Algo',
-  bool prueba = false,
-  bool apk = true,
-}) => {
-  'tag_name': tag,
-  'body': body,
-  'draft': false,
-  'prerelease': prueba,
-  'assets': [
-    if (apk) {'name': 'mercachonda.apk'},
-  ],
-};
-
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('las novedades van dentro de la app', () async {
+    expect(await ActualizacionesGitHub().historial(), isNotEmpty);
+  });
+
   setUp(
     () => PackageInfo.setMockInitialValues(
       appName: 'Mercachonda',
@@ -45,7 +36,7 @@ void main() {
     );
   });
 
-  test('solo las versiones más nuevas con APK, y sus novedades', () async {
+  test('solo las versiones más nuevas, ordenadas', () async {
     late Uri pedida;
     final github = ActualizacionesGitHub(
       cliente: MockClient((peticion) async {
@@ -53,12 +44,11 @@ void main() {
         return http.Response.bytes(
           utf8.encode(
             jsonEncode([
-              release('v1.9.0'),
-              release('v1.9.1', body: null),
-              release('v1.10.0', body: 'Hola\r\n- Añade ñ\r\n- Otra\r\n'),
-              release('v2.0.0', prueba: true),
-              release('v3.0.0', apk: false),
-              release('apk-4'),
+              for (final v in ['1.9.0', '1.9.1', '1.10.0', 'rara'])
+                {
+                  'version': v,
+                  'novedades': ['Añade ñ en $v'],
+                },
             ]),
           ),
           200,
@@ -66,10 +56,9 @@ void main() {
       }),
     );
     final nuevas = await github.pendientes();
-    expect(pedida.host, 'api.github.com');
+    expect(pedida.host, 'github.com');
     expect(nuevas.map((p) => '${p.version}'), ['1.10.0', '1.9.1']);
-    expect(nuevas.first.novedades, ['Añade ñ', 'Otra']);
-    expect(nuevas.last.novedades, isEmpty);
+    expect(nuevas.first.novedades, ['Añade ñ en 1.10.0']);
   });
 
   test('un error de GitHub se comunica', () {
@@ -84,10 +73,9 @@ void main() {
       r'^version: (\d+\.\d+\.\d+)',
       multiLine: true,
     ).firstMatch(File('pubspec.yaml').readAsStringSync())![1];
-    expect(
-      File('novedades/$version.md').readAsLinesSync(),
-      everyElement(startsWith('- ')),
-    );
+    final historial = leerNovedades(File('novedades.json').readAsStringSync());
+    expect('${historial.first.version}', version);
+    expect(historial.map((p) => p.novedades), everyElement(isNotEmpty));
     expect(
       File('README.md').readAsStringSync(),
       contains('/releases/tag/v$version)'),

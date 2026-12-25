@@ -1,7 +1,7 @@
 name: APK
 
 # Comprueba la app y, si la versión de pubspec.yaml aún no está publicada, publica
-# su APK en la página de Releases con las novedades de novedades/<versión>.md.
+# su APK en la página de Releases con sus novedades de novedades.json.
 on:
   push:
     paths-ignore: ['README.md', 'test_reglas/**', 'firestore.rules', 'firebase.json']
@@ -64,6 +64,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mv build/app/outputs/flutter-apk/app-release.apk mercachonda.apk
-          gh release create "v$VERSION" mercachonda.apk \
+          jq -er --arg v "$VERSION" '.[] | select(.version == $v) | .novedades[] | "- " + .' novedades.json > notas.md
+          # La app descarga novedades.json de la última versión para saber si hay otra.
+          gh release create "v$VERSION" mercachonda.apk novedades.json \
             --target "$GITHUB_SHA" --title "Mercachonda $VERSION" \
-            --notes-file "novedades/$VERSION.md" --latest
+            --notes-file notas.md --latest

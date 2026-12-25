@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,13 +9,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'actualizaciones.dart';
 import 'version.dart';
 
-/// Consulta las Releases del repositorio, que debe ser público.
+/// Consulta la última Release del repositorio, que debe ser público.
 class ActualizacionesGitHub implements Actualizaciones {
   ActualizacionesGitHub({http.Client? cliente})
     : _cliente = cliente ?? http.Client();
 
   static const _repo = 'deorum97/mercachonda';
   static const _claveRechazada = 'version_rechazada';
+  static const _claveVista = 'version_vista';
   static const _espera = Duration(seconds: 10);
 
   final http.Client _cliente;
@@ -29,32 +31,49 @@ class ActualizacionesGitHub implements Actualizaciones {
   @override
   Future<List<Publicada>> pendientes() async {
     final actual = await instalada();
+    // Es un archivo de la última Release. No se usa la API de GitHub porque
+    // solo admite 60 consultas por hora y por IP, y en las redes móviles
+    // muchas personas comparten la misma.
     final respuesta = await _cliente
         .get(
-          Uri.https('api.github.com', '/repos/$_repo/releases', {
-            'per_page': '30',
-          }),
-          headers: {'Accept': 'application/vnd.github+json'},
+          Uri.https(
+            'github.com',
+            '/$_repo/releases/latest/download/novedades.json',
+          ),
         )
         .timeout(_espera);
     if (respuesta.statusCode != 200) {
       throw http.ClientException('GitHub responde ${respuesta.statusCode}');
     }
-    return leerPublicadas(utf8.decode(respuesta.bodyBytes))
+    return leerNovedades(utf8.decode(respuesta.bodyBytes))
         .where((p) => p.version.compareTo(actual) > 0)
         .toList();
   }
 
   @override
-  Future<Version?> rechazada() async {
-    final datos = await SharedPreferences.getInstance();
-    return Version.leer(datos.getString(_claveRechazada) ?? '');
-  }
+  Future<List<Publicada>> historial() async =>
+      leerNovedades(await rootBundle.loadString('novedades.json'));
 
   @override
-  Future<void> rechazar(Version version) async {
+  Future<Version?> vista() => _leer(_claveVista);
+
+  @override
+  Future<void> marcarVista(Version version) => _guardar(_claveVista, version);
+
+  @override
+  Future<Version?> rechazada() => _leer(_claveRechazada);
+
+  @override
+  Future<void> rechazar(Version version) => _guardar(_claveRechazada, version);
+
+  Future<Version?> _leer(String clave) async {
     final datos = await SharedPreferences.getInstance();
-    await datos.setString(_claveRechazada, '$version');
+    return Version.leer(datos.getString(clave) ?? '');
+  }
+
+  Future<void> _guardar(String clave, Version version) async {
+    final datos = await SharedPreferences.getInstance();
+    await datos.setString(clave, '$version');
   }
 
   @override
@@ -70,29 +89,9 @@ class ActualizacionesGitHub implements Actualizaciones {
   }
 }
 
-/// Lee la respuesta de GitHub, de la versión más nueva a la más antigua. Omite
-/// los borradores, las de prueba y las que no llevan APK.
-List<Publicada> leerPublicadas(String json) {
-  final resultado = <Publicada>[];
-  for (final r in (jsonDecode(json) as List).cast<Map<String, dynamic>>()) {
-    final version = Version.leer(r['tag_name'] as String);
-    final tieneApk = (r['assets'] as List).any(
-      (a) => ((a as Map)['name'] as String).endsWith('.apk'),
-    );
-    if (version == null ||
-        !tieneApk ||
-        r['draft'] == true ||
-        r['prerelease'] == true) {
-      continue;
-    }
-    resultado.add(
-      Publicada(version, [
-        for (final linea in const LineSplitter().convert(
-          r['body'] as String? ?? '',
-        ))
-          if (linea.startsWith('- ')) linea.substring(2).trim(),
-      ]),
-    );
-  }
-  return resultado..sort((a, b) => b.version.compareTo(a.version));
-}
+/// Lee `novedades.json`, de la versión más nueva a la más antigua.
+List<Publicada> leerNovedades(String json) => [
+  for (final v in (jsonDecode(json) as List).cast<Map<String, dynamic>>())
+    if (Version.leer(v['version'] as String) case final version?)
+      Publicada(version, List<String>.from(v['novedades'] as List)),
+]..sort((a, b) => b.version.compareTo(a.version));

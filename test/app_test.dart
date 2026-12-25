@@ -395,6 +395,49 @@ void main() {
       expect(find.text('Nueva versión 1.3.0'), findsOneWidget);
     });
 
+    testWidgets('avisa también al volver a la app', (t) async {
+      actualizaciones.nuevas = null;
+      await abrir(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      actualizaciones.nuevas = [nueva];
+      for (final estado in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(estado);
+      }
+      await t.pumpAndSettle();
+      expect(find.text('Nueva versión 1.2.0'), findsOneWidget);
+    });
+
+    testWidgets('tras actualizar cuenta los cambios una vez', (t) async {
+      actualizaciones.ultimaVista = const Version(1, 0, 0);
+      await abrir(t);
+      expect(find.text('Novedades de la versión 1.1.0'), findsOneWidget);
+      expect(find.text('Avisos'), findsOneWidget);
+      expect(find.text('Listas'), findsNothing);
+      await t.tap(find.text('Entendido'));
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox());
+      await abrir(t);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('ver las novedades desde el perfil', (t) async {
+      await abrir(t);
+      await t.tap(find.byTooltip('Cuenta'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Novedades'));
+      await t.pumpAndSettle();
+      expect(find.text('Tienes la versión 1.1.0'), findsOneWidget);
+      expect(find.text('Avisos'), findsOneWidget);
+      expect(find.text('Listas'), findsOneWidget);
+    });
+
     testWidgets('buscar desde el menú estando al día', (t) async {
       await abrir(t);
       await t.tap(find.byTooltip('Cuenta'));
@@ -543,6 +586,7 @@ class _ActualizacionesFalsas implements Actualizaciones {
   /// `null` simula que no hay conexión.
   List<Publicada>? nuevas = [];
   Version? no;
+  Version? ultimaVista = const Version(1, 1, 0);
   int descargas = 0;
 
   @override
@@ -551,6 +595,18 @@ class _ActualizacionesFalsas implements Actualizaciones {
   @override
   Future<List<Publicada>> pendientes() async =>
       nuevas ?? (throw Exception('sin conexión'));
+
+  @override
+  Future<List<Publicada>> historial() async => const [
+    Publicada(Version(1, 1, 0), ['Avisos']),
+    Publicada(Version(1, 0, 0), ['Listas']),
+  ];
+
+  @override
+  Future<Version?> vista() async => ultimaVista;
+
+  @override
+  Future<void> marcarVista(Version version) async => ultimaVista = version;
 
   @override
   Future<Version?> rechazada() async => no;

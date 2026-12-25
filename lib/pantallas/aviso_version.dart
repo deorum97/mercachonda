@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../version/actualizaciones.dart';
 import '../version/version.dart';
 
-/// Al abrir la app, avisa si hay una versión nueva que no se haya rechazado.
+/// Al abrir la app o volver a ella, avisa si hay una versión nueva que no se
+/// haya rechazado. Si se acaba de actualizar, cuenta qué ha cambiado.
 class AvisoVersion extends StatefulWidget {
   const AvisoVersion({
     super.key,
@@ -19,26 +20,93 @@ class AvisoVersion extends StatefulWidget {
 }
 
 class _AvisoVersionState extends State<AvisoVersion> {
+  static const _descanso = Duration(minutes: 10);
+
+  late final AppLifecycleListener _ciclo;
+  var _ocupado = false;
+  DateTime? _ultima;
+
+  Actualizaciones get _actualizaciones => widget.actualizaciones;
+
   @override
   void initState() {
     super.initState();
+    _ciclo = AppLifecycleListener(onResume: _comprobar);
     _comprobar();
   }
 
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    super.dispose();
+  }
+
   Future<void> _comprobar() async {
-    try {
-      final pendientes = await widget.actualizaciones.pendientes();
-      if (pendientes.isEmpty) return;
-      final rechazada = await widget.actualizaciones.rechazada();
-      final ultima = pendientes.first.version;
-      if (rechazada != null && ultima.compareTo(rechazada) <= 0) return;
-      if (mounted) {
-        await _ensenar(context, widget.actualizaciones, pendientes);
-      }
-    } catch (error) {
-      // Sin conexión no se molesta: se volverá a mirar la próxima vez.
-      debugPrint('No se han podido buscar actualizaciones: $error');
+    final ultima = _ultima;
+    if (_ocupado ||
+        (ultima != null && DateTime.now().difference(ultima) < _descanso)) {
+      return;
     }
+    _ocupado = true;
+    try {
+      if (!await _avisarDeNueva()) await _contarCambios();
+    } catch (error) {
+      debugPrint('No se han podido enseñar las novedades: $error');
+    } finally {
+      _ocupado = false;
+    }
+  }
+
+  /// Devuelve si ha enseñado el aviso.
+  Future<bool> _avisarDeNueva() async {
+    final List<Publicada> pendientes;
+    try {
+      pendientes = await _actualizaciones.pendientes();
+    } catch (error) {
+      // Sin conexión no se molesta: se mirará otra vez al volver a la app.
+      debugPrint('No se han podido buscar actualizaciones: $error');
+      return false;
+    }
+    _ultima = DateTime.now();
+    if (pendientes.isEmpty) return false;
+    final rechazada = await _actualizaciones.rechazada();
+    if (rechazada != null &&
+        pendientes.first.version.compareTo(rechazada) <= 0) {
+      return false;
+    }
+    if (!mounted) return false;
+    await _ensenar(context, _actualizaciones, pendientes);
+    return true;
+  }
+
+  Future<void> _contarCambios() async {
+    final instalada = await _actualizaciones.instalada();
+    final vista = await _actualizaciones.vista();
+    if (vista != null && instalada.compareTo(vista) <= 0) return;
+    final cambios = [
+      for (final p in await _actualizaciones.historial())
+        // La primera vez solo se cuenta la versión instalada.
+        if (vista == null
+            ? p.version.compareTo(instalada) == 0
+            : p.version.compareTo(vista) > 0)
+          p,
+    ];
+    await _actualizaciones.marcarVista(instalada);
+    if (cambios.isEmpty || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Novedades de la versión $instalada'),
+        scrollable: true,
+        content: ListaNovedades(cambios),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -103,28 +171,7 @@ class _Novedades extends StatelessWidget {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final p in pendientes) ...[
-            // Con una sola versión, el número ya está en el título.
-            if (pendientes.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 4),
-                child: Text(
-                  'Versión ${p.version}',
-                  style: tema.textTheme.titleSmall,
-                ),
-              ),
-            for (final novedad in p.novedades)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('•  '),
-                    Expanded(child: Text(novedad)),
-                  ],
-                ),
-              ),
-          ],
+          ListaNovedades(pendientes),
           const SizedBox(height: 8),
           Text(
             'Se descarga desde GitHub y se instala encima, sin perder tus '
@@ -145,4 +192,40 @@ class _Novedades extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Novedades de cada versión. Con una sola no se repite el número, que ya sale
+/// en el título.
+class ListaNovedades extends StatelessWidget {
+  const ListaNovedades(this.versiones, {super.key});
+
+  final List<Publicada> versiones;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final p in versiones) ...[
+        if (versiones.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(
+              'Versión ${p.version}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        for (final novedad in p.novedades)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('•  '),
+                Expanded(child: Text(novedad)),
+              ],
+            ),
+          ),
+      ],
+    ],
+  );
 }

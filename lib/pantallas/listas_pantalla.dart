@@ -9,6 +9,7 @@ import '../voz/dictado.dart';
 import 'aviso_version.dart';
 import 'comun.dart';
 import 'lista_pantalla.dart';
+import 'novedades_pantalla.dart';
 
 /// "Mis listas".
 class ListasPantalla extends StatefulWidget {
@@ -75,6 +76,14 @@ class _ListasPantallaState extends State<ListasPantalla> {
     guardar(context, _repo.borrarLista(lista.id));
   }
 
+  void _verNovedades() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          NovedadesPantalla(actualizaciones: widget.actualizaciones),
+    ),
+  );
+
   Future<void> _salir() async {
     final seguro = await confirmar(
       context,
@@ -116,6 +125,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
                   buscarActualizaciones(context, widget.actualizaciones),
               child: const Text('Buscar actualizaciones'),
             ),
+            PopupMenuItem(value: _verNovedades, child: const Text('Novedades')),
             PopupMenuItem(value: _salir, child: const Text('Cerrar sesión')),
           ],
         ),
