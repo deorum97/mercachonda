@@ -1,0 +1,115 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/repositorio.dart';
+import '../logica/texto.dart';
+import '../modelo/lista_compra.dart';
+import 'comun.dart';
+import 'lista_pantalla.dart';
+
+/// "Mis listas".
+class ListasPantalla extends StatefulWidget {
+  const ListasPantalla({super.key, required this.repo});
+
+  final Repositorio repo;
+
+  @override
+  State<ListasPantalla> createState() => _ListasPantallaState();
+}
+
+class _ListasPantallaState extends State<ListasPantalla> {
+  late final _listas = widget.repo.listas();
+
+  void _abrir(String id) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => ListaPantalla(repo: widget.repo, listaId: id),
+    ),
+  );
+
+  Future<void> _crear() async {
+    final nombre = await pedirNombre(
+      context,
+      titulo: 'Nueva lista',
+      ejemplo: 'Mercadona, Casa...',
+    );
+    if (nombre == null || !mounted) return;
+    final id = nuevoId();
+    guardar(context, widget.repo.crearLista(id, nombre));
+    _abrir(id);
+  }
+
+  Future<void> _renombrar(ListaCompra lista) async {
+    final nombre = await pedirNombre(
+      context,
+      titulo: 'Cambiar nombre',
+      ejemplo: 'Nombre de la lista',
+      inicial: lista.nombre,
+    );
+    if (nombre == null || !mounted) return;
+    guardar(context, widget.repo.renombrarLista(lista.id, nombre));
+  }
+
+  Future<void> _borrar(ListaCompra lista) async {
+    final seguro = await confirmar(
+      context,
+      titulo: '¿Borrar "${lista.nombre}"?',
+      texto: 'Se borrarán también todos sus productos. No se puede deshacer.',
+      accion: 'Borrar',
+    );
+    if (!seguro || !mounted) return;
+    guardar(context, widget.repo.borrarLista(lista.id));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Mis listas')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: _crear,
+      icon: const Icon(Icons.add),
+      label: const Text('Nueva lista'),
+    ),
+    body: StreamBuilder(
+      stream: _listas,
+      builder: (context, estado) {
+        if (estado.hasError) return const Aviso.error();
+        final listas = estado.data;
+        if (listas == null) return const Cargando();
+        if (listas.isEmpty) {
+          return const Aviso(
+            icono: Icons.shopping_basket_outlined,
+            titulo: 'Aún no tienes listas',
+            texto: 'Crea la primera con el botón "Nueva lista".',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+          children: [
+            for (final lista in listas)
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: const Icon(Icons.shopping_basket_outlined),
+                  title: Text(lista.nombre),
+                  onTap: () => _abrir(lista.id),
+                  trailing: PopupMenuButton<void Function()>(
+                    tooltip: 'Opciones de ${lista.nombre}',
+                    onSelected: (accion) => accion(),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: () => _renombrar(lista),
+                        child: const Text('Cambiar nombre'),
+                      ),
+                      PopupMenuItem(
+                        value: () => _borrar(lista),
+                        child: const Text('Borrar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}

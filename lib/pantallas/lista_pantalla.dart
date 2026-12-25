@@ -1,0 +1,294 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/repositorio.dart';
+import '../logica/cantidad.dart';
+import '../logica/organizar.dart';
+import '../logica/texto.dart';
+import '../modelo/articulo.dart';
+import '../modelo/lista_compra.dart';
+import '../modelo/producto.dart';
+import 'barra_anadir.dart';
+import 'comun.dart';
+import 'editar_articulo.dart';
+import 'fila_articulo.dart';
+import 'grupos_pantalla.dart';
+
+/// Contenido de una lista: pendientes por grupos y, al final, lo ya cogido.
+class ListaPantalla extends StatefulWidget {
+  const ListaPantalla({super.key, required this.repo, required this.listaId});
+
+  final Repositorio repo;
+  final String listaId;
+
+  @override
+  State<ListaPantalla> createState() => _ListaPantallaState();
+}
+
+class _ListaPantallaState extends State<ListaPantalla> {
+  Repositorio get _repo => widget.repo;
+  String get _listaId => widget.listaId;
+
+  late final _lista = _repo.lista(_listaId);
+  late final _articulos = _repo.articulos(_listaId);
+  late final _productos = _repo.productos();
+
+  /// Deslizados para borrar cuyo borrado aún no ha llegado por el `Stream`.
+  /// Un `Dismissible` no puede volver a dibujarse después de descartarse.
+  final _ocultos = <String>{};
+
+  /// Avisos dentro de la zona de productos, para no tapar la barra de añadir.
+  final _avisos = GlobalKey<ScaffoldMessengerState>();
+
+  void _anadir(ListaCompra lista, List<Articulo> actuales, Articulo nuevo) {
+    final repetido = buscarRepetido(actuales, nuevo.nombre, nuevo.unidad);
+    if (repetido == null) {
+      guardar(context, _repo.crearArticulos(_listaId, [nuevo]));
+    } else {
+      // Si sigue pendiente se suma; si ya se había cogido, se empieza de cero.
+      final cantidad = repetido.cogido
+          ? nuevo.cantidad
+          : sumar(repetido.cantidad, nuevo.cantidad);
+      _editar(
+        lista,
+        Articulo(
+          id: repetido.id,
+          nombre: repetido.nombre,
+          cantidad: cantidad,
+          unidad: repetido.unidad,
+          grupoId: nuevo.grupoId ?? repetido.grupoId,
+        ),
+      );
+      if (repetido.cogido) _marcar([repetido], false);
+      return;
+    }
+    _recordar(lista, nuevo);
+  }
+
+  void _editar(ListaCompra lista, Articulo articulo) {
+    guardar(context, _repo.editarArticulo(_listaId, articulo));
+    _recordar(lista, articulo);
+  }
+
+  void _recordar(ListaCompra lista, Articulo a) {
+    if (clave(a.nombre).isEmpty) return;
+    final grupo = lista.grupos.where((g) => g.id == a.grupoId).firstOrNull;
+    guardar(
+      context,
+      _repo.recordarProducto(
+        Producto(nombre: a.nombre, unidad: a.unidad, grupo: grupo?.nombre),
+      ),
+    );
+  }
+
+  void _cambiarCantidad(Articulo a, double cantidad) => guardar(
+    context,
+    _repo.editarArticulo(
+      _listaId,
+      Articulo(
+        id: a.id,
+        nombre: a.nombre,
+        cantidad: cantidad,
+        unidad: a.unidad,
+        grupoId: a.grupoId,
+      ),
+    ),
+  );
+
+  void _marcar(List<Articulo> articulos, bool cogido) => guardar(
+    context,
+    _repo.marcarArticulos(_listaId, [for (final a in articulos) a.id], cogido),
+  );
+
+  void _borrar(List<Articulo> articulos) {
+    final ids = [for (final a in articulos) a.id];
+    setState(() => _ocultos.addAll(ids));
+    guardar(context, _repo.borrarArticulos(_listaId, ids));
+    final texto = articulos.length == 1
+        ? '${articulos.single.nombre} borrado de la lista'
+        : '${articulos.length} productos borrados de la lista';
+    _avisos.currentState!
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(texto),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () {
+              if (!mounted) return;
+              setState(() => _ocultos.removeAll(ids));
+              guardar(context, _repo.crearArticulos(_listaId, articulos));
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _abrirEdicion(ListaCompra lista, Articulo articulo) async {
+    final cambiado = await showModalBottomSheet<Articulo>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => EditarArticulo(articulo: articulo, grupos: lista.grupos),
+    );
+    if (cambiado != null && mounted) _editar(lista, cambiado);
+  }
+
+  void _abrirGrupos() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => GruposPantalla(repo: _repo, listaId: _listaId),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: _lista,
+    builder: (context, estadoLista) {
+      if (estadoLista.hasError) {
+        return Scaffold(appBar: AppBar(), body: const Aviso.error());
+      }
+      if (!estadoLista.hasData) {
+        final borrada = estadoLista.connectionState == ConnectionState.active;
+        return Scaffold(
+          appBar: AppBar(),
+          body: borrada
+              ? const Aviso(
+                  icono: Icons.delete_outline,
+                  titulo: 'Esta lista ya no existe',
+                  texto: 'Puede que la hayan borrado desde otro móvil.',
+                )
+              : const Cargando(),
+        );
+      }
+      final lista = estadoLista.data!;
+      return StreamBuilder(
+        stream: _articulos,
+        builder: (context, estado) {
+          final articulos = estado.data
+              ?.where((a) => !_ocultos.contains(a.id))
+              .toList();
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(lista.nombre),
+              actions: [
+                IconButton(
+                  onPressed: _abrirGrupos,
+                  tooltip: 'Grupos',
+                  icon: const Icon(Icons.category_outlined),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ScaffoldMessenger(
+                      key: _avisos,
+                      child: Scaffold(
+                        body: estado.hasError
+                            ? const Aviso.error()
+                            : articulos == null
+                            ? const Cargando()
+                            : _contenido(lista, articulos),
+                      ),
+                    ),
+                  ),
+                  if (articulos != null && !estado.hasError)
+                    StreamBuilder(
+                      stream: _productos,
+                      builder: (context, productos) => BarraAnadir(
+                        grupos: lista.grupos,
+                        productos: productos.data ?? const {},
+                        alAnadir: (nuevo) => _anadir(lista, articulos, nuevo),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  Widget _contenido(ListaCompra lista, List<Articulo> articulos) {
+    if (articulos.isEmpty) {
+      return const Aviso(
+        icono: Icons.playlist_add,
+        titulo: 'La lista está vacía',
+        texto: 'Escribe abajo lo que quieres comprar.',
+      );
+    }
+    final organizada = organizar(lista.grupos, articulos);
+    final cogidos = organizada.cogidos;
+
+    Widget fila(Articulo a) => FilaArticulo(
+      key: ValueKey(a.id),
+      articulo: a,
+      alMarcar: () => _marcar([a], !a.cogido),
+      alCambiarCantidad: (cantidad) => _cambiarCantidad(a, cantidad),
+      alEditar: () => _abrirEdicion(lista, a),
+      alBorrar: () => _borrar([a]),
+    );
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        for (final seccion in organizada.pendientes) ...[
+          if (seccion.grupo != null || lista.grupos.isNotEmpty)
+            _Titulo(seccion.grupo?.nombre ?? 'Sin grupo'),
+          for (final a in seccion.articulos) fila(a),
+        ],
+        if (cogidos.isNotEmpty) ...[
+          _Titulo(
+            'Cogido (${cogidos.length})',
+            menu: PopupMenuButton<void Function()>(
+              tooltip: 'Opciones de lo cogido',
+              onSelected: (accion) => accion(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: () => _marcar(cogidos, false),
+                  child: const Text('Desmarcar todo'),
+                ),
+                PopupMenuItem(
+                  value: () => _borrar(cogidos),
+                  child: const Text('Borrar lo cogido'),
+                ),
+              ],
+            ),
+          ),
+          for (final a in cogidos) fila(a),
+        ],
+      ],
+    );
+  }
+}
+
+class _Titulo extends StatelessWidget {
+  const _Titulo(this.texto, {this.menu});
+
+  final String texto;
+  final Widget? menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 4, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              texto,
+              style: tema.textTheme.titleSmall?.copyWith(
+                color: tema.colorScheme.primary,
+              ),
+            ),
+          ),
+          ?menu,
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,69 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function identificado() {
+      return request.auth != null;
+    }
+
+    function textoValido(texto, maximo) {
+      return texto is string && texto.size() > 0 && texto.size() <= maximo;
+    }
+
+    // Cada usuario solo ve los productos que él ha usado.
+    match /usuarios/{usuarioId}/productos/{productoId} {
+      allow read, delete: if identificado() && request.auth.uid == usuarioId;
+      allow create, update: if identificado()
+        && request.auth.uid == usuarioId
+        && request.resource.data.keys().hasOnly(['nombre', 'unidad', 'grupo', 'modificado'])
+        && textoValido(request.resource.data.nombre, 100);
+    }
+
+    match /listas/{listaId} {
+      function listaValida(lista) {
+        return lista.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'grupos', 'creado', 'modificado'])
+          && textoValido(lista.nombre, 60)
+          && lista.grupos is map
+          && lista.grupos.size() <= 100;
+      }
+
+      // Una lista que no existe se puede consultar: así la app sabe que otra
+      // persona la ha borrado, o que aún no ha llegado al servidor.
+      allow get: if identificado()
+        && (resource == null || request.auth.uid in resource.data.miembros);
+      allow list: if identificado() && request.auth.uid in resource.data.miembros;
+
+      allow create: if identificado()
+        && request.resource.data.duenoId == request.auth.uid
+        && request.resource.data.miembros == [request.auth.uid]
+        && listaValida(request.resource.data);
+
+      // Los miembros no se pueden cambiar hasta que existan las invitaciones.
+      allow update: if identificado()
+        && request.auth.uid in resource.data.miembros
+        && request.resource.data.duenoId == resource.data.duenoId
+        && request.resource.data.miembros == resource.data.miembros
+        && listaValida(request.resource.data);
+
+      allow delete: if identificado() && request.auth.uid == resource.data.duenoId;
+
+      match /articulos/{articuloId} {
+        function esMiembro() {
+          return identificado()
+            && request.auth.uid in get(/databases/$(database)/documents/listas/$(listaId)).data.miembros;
+        }
+
+        function articuloValido(a) {
+          return a.keys().hasOnly(['nombre', 'cantidad', 'unidad', 'grupoId', 'cogido', 'anadidoPor', 'creado', 'modificado'])
+            && textoValido(a.nombre, 100)
+            && a.cantidad is number && a.cantidad > 0 && a.cantidad <= 99999
+            && a.unidad in ['ud', 'paquete', 'kg', 'g', 'l', 'ml']
+            && a.cogido is bool;
+        }
+
+        allow read, delete: if esMiembro();
+        allow create, update: if esMiembro() && articuloValido(request.resource.data);
+      }
+    }
+  }
+}
