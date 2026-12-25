@@ -30,12 +30,12 @@ Primero para Android; iPhone, más adelante.
 |---|---|---|
 | 1. App básica | Listas, grupos, productos por teclado, cantidades y tachar | Hecha |
 | 2. Voz | Dictado en español, interpretación y confirmación antes de añadir | Hecha, falta probarla en un móvil |
-| 3. Login | Correo y Google, sin perder las listas de la cuenta anónima | Pendiente |
+| 3. Login | Correo y contraseña o Google, recuperar la contraseña y cerrar sesión | Hecha, falta probar Google en un móvil |
 | 4. Compartir | Invitaciones, miembros y cambios en tiempo real | Pendiente |
-| 5. Publicación | Icono, firma, pruebas y Google Play | Pendiente |
+| 5. Publicación | Icono, firma, borrado de cuenta (lo exige Google Play), pruebas y Google Play | Pendiente |
 
-Hasta que exista el login, cada móvil usa una cuenta anónima automática: **si se
-desinstala la app o se borran sus datos, se pierde el acceso a las listas**.
+Las listas están ligadas a la cuenta: se recuperan al entrar desde otro móvil o tras
+reinstalar la app. Solo hace falta internet para entrar la primera vez.
 
 ### Cómo se usa
 
@@ -61,8 +61,8 @@ desinstala la app o se borran sus datos, se pierde el acceso a las listas**.
 
 ### Preparado para cambiar a un servidor propio
 
-Las pantallas solo conocen la interfaz `Repositorio`; no saben que detrás está
-Firebase. Para cambiar de servidor se escribe otra implementación. Además, los
+Las pantallas solo conocen las interfaces `Repositorio` y `Sesion`; no saben que detrás
+está Firebase. Para cambiar de servidor se escriben otras implementaciones. Además, los
 identificadores los genera la app y los datos llevan fechas, para poder
 exportarlos. Quedarían por hacer la sincronización sin cobertura y la migración de
 las cuentas.
@@ -71,7 +71,7 @@ las cuentas.
 lib/
   modelo/      Listas, grupos, artículos, unidades
   logica/      Agrupar, comparar nombres, cantidades, interpretar frases (sin Flutter ni Firebase)
-  datos/       Repositorio (interfaz) y su implementación con Firebase
+  datos/       Repositorio y Sesion (interfaces) y su implementación con Firebase
   voz/         Dictado (interfaz) y su implementación con el móvil
   pantallas/   Interfaz
 test/          Tests de lógica, datos y pantallas
@@ -123,8 +123,10 @@ de desarrollo, porque la conexión no va cifrada.
    con el plan **Spark**.
 2. **Firestore Database** → crear base de datos en modo de producción. Elige una región
    cercana, como `europe-southwest1` (Madrid): **no se puede cambiar después**.
-3. **Authentication** → método de acceso → activa **Anónimo**.
-4. Añade una app de Android con el identificador `com.deorum97.mercachonda`, descarga
+3. **Authentication** → método de acceso → activa **Correo electrónico/contraseña** y **Google**.
+4. Añade una app de Android con el identificador `com.deorum97.mercachonda` y la huella
+   SHA-1 de la firma, sin la que Google no deja entrar
+   (`keytool -list -v -keystore android/app/desarrollo.jks -storepass android`). Descarga
    `google-services.json` y súbelo a `android/app/`. No es una contraseña: va dentro de
    cualquier app de Android, y lo que protege los datos son las reglas.
 5. Publica las reglas: pega `firestore.rules` en Firestore → Reglas, o ejecuta

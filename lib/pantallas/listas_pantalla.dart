@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/repositorio.dart';
+import '../datos/sesion.dart';
 import '../logica/texto.dart';
 import '../modelo/lista_compra.dart';
 import '../voz/dictado.dart';
@@ -9,9 +10,15 @@ import 'lista_pantalla.dart';
 
 /// "Mis listas".
 class ListasPantalla extends StatefulWidget {
-  const ListasPantalla({super.key, required this.repo, required this.dictado});
+  const ListasPantalla({
+    super.key,
+    required this.sesion,
+    required this.usuario,
+    required this.dictado,
+  });
 
-  final Repositorio repo;
+  final Sesion sesion;
+  final Usuario usuario;
   final Dictado dictado;
 
   @override
@@ -19,16 +26,14 @@ class ListasPantalla extends StatefulWidget {
 }
 
 class _ListasPantallaState extends State<ListasPantalla> {
-  late final _listas = widget.repo.listas();
+  late final Repositorio _repo = widget.sesion.repositorio(widget.usuario);
+  late final _listas = _repo.listas();
 
   void _abrir(String id) => Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) => ListaPantalla(
-        repo: widget.repo,
-        dictado: widget.dictado,
-        listaId: id,
-      ),
+      builder: (_) =>
+          ListaPantalla(repo: _repo, dictado: widget.dictado, listaId: id),
     ),
   );
 
@@ -40,7 +45,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
     );
     if (nombre == null || !mounted) return;
     final id = nuevoId();
-    guardar(context, widget.repo.crearLista(id, nombre));
+    guardar(context, _repo.crearLista(id, nombre));
     _abrir(id);
   }
 
@@ -52,7 +57,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
       inicial: lista.nombre,
     );
     if (nombre == null || !mounted) return;
-    guardar(context, widget.repo.renombrarLista(lista.id, nombre));
+    guardar(context, _repo.renombrarLista(lista.id, nombre));
   }
 
   Future<void> _borrar(ListaCompra lista) async {
@@ -63,12 +68,50 @@ class _ListasPantallaState extends State<ListasPantalla> {
       accion: 'Borrar',
     );
     if (!seguro || !mounted) return;
-    guardar(context, widget.repo.borrarLista(lista.id));
+    guardar(context, _repo.borrarLista(lista.id));
+  }
+
+  Future<void> _salir() async {
+    final seguro = await confirmar(
+      context,
+      titulo: '¿Cerrar sesión?',
+      texto:
+          'Tus listas seguirán guardadas en tu cuenta. Si has hecho cambios '
+          'sin conexión, conéctate antes para que se envíen.',
+      accion: 'Cerrar sesión',
+    );
+    if (!seguro || !mounted) return;
+    final mensajes = ScaffoldMessenger.of(context);
+    try {
+      await widget.sesion.salir();
+    } on FalloSesion {
+      mensajes.showSnackBar(
+        const SnackBar(content: Text('No se ha podido cerrar la sesión.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mis listas')),
+    appBar: AppBar(
+      title: const Text('Mis listas'),
+      actions: [
+        PopupMenuButton<void Function()>(
+          tooltip: 'Cuenta',
+          icon: const Icon(Icons.account_circle_outlined),
+          onSelected: (accion) => accion(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              enabled: false,
+              child: Text(
+                widget.usuario.correo ?? widget.usuario.nombre ?? 'Tu cuenta',
+              ),
+            ),
+            PopupMenuItem(value: _salir, child: const Text('Cerrar sesión')),
+          ],
+        ),
+      ],
+    ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _crear,
       icon: const Icon(Icons.add),

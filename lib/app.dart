@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'datos/repositorio.dart';
+import 'datos/sesion.dart';
 import 'pantallas/arranque.dart';
 import 'voz/dictado.dart';
 
@@ -11,7 +11,7 @@ class MercachondaApp extends StatelessWidget {
     required this.dictado,
   });
 
-  final Future<Repositorio> Function() conectar;
+  final Future<Sesion> Function() conectar;
   final Dictado dictado;
 
   @override

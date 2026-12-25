@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mercachonda/app.dart';
 import 'package:mercachonda/datos/conexion_firebase.dart';
+import 'package:mercachonda/datos/repositorio.dart';
 import 'package:mercachonda/datos/repositorio_firebase.dart';
+import 'package:mercachonda/datos/sesion.dart';
 import 'package:mercachonda/modelo/articulo.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
 import 'package:mercachonda/modelo/producto.dart';
@@ -17,10 +21,12 @@ void main() {
   late RepositorioFirebase repo;
 
   late _DictadoFalso dictado;
+  late _SesionFalsa sesion;
 
   setUp(() {
     repo = RepositorioFirebase(FakeFirebaseFirestore(), 'ana');
     dictado = _DictadoFalso();
+    sesion = _SesionFalsa(repo)..actual = _ana;
   });
 
   Future<void> abrir(WidgetTester t) async {
@@ -29,7 +35,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(
-      MercachondaApp(conectar: () async => repo, dictado: dictado),
+      MercachondaApp(conectar: () async => sesion, dictado: dictado),
     );
     await t.pumpAndSettle();
   }
@@ -182,7 +188,7 @@ void main() {
     var intentos = 0;
     await t.pumpWidget(
       MercachondaApp(
-        conectar: () async => ++intentos == 1 ? throw Exception() : repo,
+        conectar: () async => ++intentos == 1 ? throw Exception() : sesion,
         dictado: dictado,
       ),
     );
@@ -201,6 +207,90 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Falta configurar Firebase'), findsOneWidget);
+  });
+
+  group('cuenta', () {
+    final correo = find.byKey(const ValueKey('correo'));
+    final clave = find.byKey(const ValueKey('clave'));
+
+    Future<void> tocar(WidgetTester t, String texto) async {
+      await t.ensureVisible(find.text(texto));
+      await t.tap(find.text(texto));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('entrar con correo', (t) async {
+      sesion.actual = null;
+      await abrir(t);
+      expect(find.text('Mis listas'), findsNothing);
+
+      await tocar(t, 'Entrar');
+      expect(find.text('Escribe un correo válido'), findsOneWidget);
+      expect(sesion.llamadas, isEmpty);
+
+      await t.enterText(correo, ' ana@example.com ');
+      await t.enterText(clave, 'mala');
+      sesion.fallo = FalloSesion.datosIncorrectos;
+      await tocar(t, 'Entrar');
+      expect(find.textContaining('no son correctos'), findsOneWidget);
+
+      sesion.fallo = null;
+      await t.enterText(clave, ' con espacios ');
+      await tocar(t, 'Entrar');
+      expect(sesion.llamadas.last, 'entrar ana@example.com  con espacios ');
+      expect(find.text('Mis listas'), findsOneWidget);
+    });
+
+    testWidgets('crear cuenta exige una contraseña mínima', (t) async {
+      sesion.actual = null;
+      await abrir(t);
+      await tocar(t, 'No tengo cuenta: crear una');
+      await t.enterText(correo, 'ana@example.com');
+      await t.enterText(clave, 'corta');
+      await tocar(t, 'Crear cuenta');
+      expect(find.text('Usa al menos 8 caracteres'), findsOneWidget);
+      await t.enterText(clave, 'suficiente');
+      await tocar(t, 'Crear cuenta');
+      expect(sesion.llamadas, ['crear ana@example.com suficiente']);
+      expect(find.text('Mis listas'), findsOneWidget);
+    });
+
+    testWidgets('entrar con Google', (t) async {
+      sesion.actual = null;
+      await abrir(t);
+      await tocar(t, 'Continuar con Google');
+      expect(sesion.llamadas, ['google']);
+      expect(find.text('Mis listas'), findsOneWidget);
+    });
+
+    testWidgets('recuperar la contraseña pide antes el correo', (t) async {
+      sesion.actual = null;
+      await abrir(t);
+      await tocar(t, 'He olvidado la contraseña');
+      expect(sesion.llamadas, isEmpty);
+      await t.enterText(correo, 'ana@example.com');
+      await tocar(t, 'He olvidado la contraseña');
+      expect(sesion.llamadas, ['recuperar ana@example.com']);
+      expect(find.textContaining('le llegará un correo'), findsOneWidget);
+    });
+
+    testWidgets('cerrar sesión vuelve al acceso', (t) async {
+      await abrir(t);
+      await t.tap(find.byTooltip('Cuenta'));
+      await t.pumpAndSettle();
+      expect(find.text('ana@example.com'), findsOneWidget);
+      await tocar(t, 'Cerrar sesión');
+      await t.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+      await t.pumpAndSettle();
+      expect(find.text('Entrar'), findsOneWidget);
+    });
+
+    testWidgets('si la sesión caduca, se cierra la lista abierta', (t) async {
+      await abrirCasa(t);
+      sesion.cambiar(null);
+      await t.pumpAndSettle();
+      expect(find.text('Entrar'), findsOneWidget);
+    });
   });
 
   group('voz', () {
@@ -288,6 +378,53 @@ void main() {
       expect(await articulos(t), isEmpty);
     });
   });
+}
+
+const _ana = Usuario(id: 'ana', correo: 'ana@example.com');
+
+class _SesionFalsa implements Sesion {
+  _SesionFalsa(this._repo);
+
+  final Repositorio _repo;
+  final _cambios = StreamController<Usuario?>.broadcast();
+  final llamadas = <String>[];
+  Usuario? actual;
+  FalloSesion? fallo;
+
+  void cambiar(Usuario? usuario) => _cambios.add(actual = usuario);
+
+  Future<void> _anotar(String llamada, {bool entra = true}) async {
+    llamadas.add(llamada);
+    if (fallo case final f?) throw f;
+    if (entra) cambiar(_ana);
+  }
+
+  @override
+  Stream<Usuario?> get usuario async* {
+    yield actual;
+    yield* _cambios.stream;
+  }
+
+  @override
+  Future<void> entrar(String correo, String clave) =>
+      _anotar('entrar $correo $clave');
+
+  @override
+  Future<void> crearCuenta(String correo, String clave) =>
+      _anotar('crear $correo $clave');
+
+  @override
+  Future<void> entrarConGoogle() => _anotar('google');
+
+  @override
+  Future<void> recuperarClave(String correo) =>
+      _anotar('recuperar $correo', entra: false);
+
+  @override
+  Future<void> salir() async => cambiar(null);
+
+  @override
+  Repositorio repositorio(Usuario usuario) => _repo;
 }
 
 class _DictadoFalso implements Dictado {

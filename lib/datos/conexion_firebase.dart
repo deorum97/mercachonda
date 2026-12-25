@@ -3,8 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-import 'repositorio.dart';
-import 'repositorio_firebase.dart';
+import 'sesion.dart';
+import 'sesion_firebase.dart';
 
 const _emulador = bool.fromEnvironment('EMULADOR');
 
@@ -18,11 +18,8 @@ const _hostEmulador = String.fromEnvironment(
 /// La app se ha compilado sin los datos del proyecto de Firebase.
 class FirebaseSinConfigurar implements Exception {}
 
-/// Arranca Firebase e identifica al usuario con una cuenta anónima.
-///
-/// La primera vez necesita internet; después la sesión queda en el móvil. Se
-/// puede volver a llamar si falla.
-Future<Repositorio> conectarFirebase() async {
+/// Arranca Firebase. No necesita internet y se puede repetir si falla.
+Future<Sesion> conectarFirebase() async {
   final app = _app ??= await _iniciar();
   final auth = FirebaseAuth.instanceFor(app: app);
   final db = FirebaseFirestore.instanceFor(app: app);
@@ -31,10 +28,7 @@ Future<Repositorio> conectarFirebase() async {
     db.useFirestoreEmulator(_hostEmulador, 8080);
     _emuladorListo = true;
   }
-  final usuario =
-      await auth.authStateChanges().first ??
-      (await auth.signInAnonymously()).user!;
-  return RepositorioFirebase(db, usuario.uid);
+  return SesionFirebase(auth, db);
 }
 
 FirebaseApp? _app;
