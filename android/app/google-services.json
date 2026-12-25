@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "983881029912-o3hf373rttrqejpahoash3e2600a9ta3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.deorum97.mercachonda",
+            "certificate_hash": "fa1f2feaeccfd87c55a1b28501f08a85129675cb"
+          }
+        },
+        {
           "client_id": "983881029912-ecpjp1h4ea9ta4k6j29im8uvqu9hcss9.apps.googleusercontent.com",
           "client_type": 3
         }
