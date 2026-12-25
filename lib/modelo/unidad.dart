@@ -21,6 +21,16 @@ enum Unidad {
   /// Un gramo o un mililitro no son cantidades útiles para empezar.
   double get cantidadInicial => paso > 1 ? paso : 1;
 
+  /// Unidad en la que se pone el precio: un gramo se paga a precio de kilo.
+  Unidad get base => switch (this) {
+    gramo => kilo,
+    mililitro => litro,
+    _ => this,
+  };
+
+  /// Cuántas de esta unidad hacen una de [base].
+  int get enBase => this == base ? 1 : 1000;
+
   static Unidad desdeCodigo(Object? codigo) =>
       values.firstWhere((u) => u.codigo == codigo, orElse: () => unidad);
 }

@@ -4,7 +4,7 @@ import {
   assertFails, assertSucceeds, initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -97,6 +97,18 @@ test('los miembros gestionan artículos válidos', async () => {
   await assertFails(setDoc(doc(db, 'listas/l1/articulos/a4'), articulo({ unidad: 'arroba' })));
   await assertFails(setDoc(doc(db, 'listas/l1/articulos/a5'), articulo({ otro: 1 })));
   await assertFails(setDoc(doc(como('carlos'), 'listas/l1/articulos/a6'), articulo()));
+});
+
+test('el precio es opcional y son céntimos enteros positivos', async () => {
+  const ref = doc(como('bea'), 'listas/l1/articulos/a1');
+  await assertSucceeds(updateDoc(ref, { precioCentimos: 120 }));
+  await assertSucceeds(updateDoc(ref, { precioCentimos: deleteField() }));
+  for (const malo of [0, -5, 1.5, '120', 10000000]) {
+    await assertFails(updateDoc(ref, { precioCentimos: malo }));
+  }
+  const producto = { nombre: 'Leche', unidad: 'l', grupo: null, precioCentimos: 95, modificado: new Date() };
+  await assertSucceeds(setDoc(doc(como('ana'), 'usuarios/ana/productos/leche'), producto));
+  await assertFails(setDoc(doc(como('ana'), 'usuarios/ana/productos/leche'), { ...producto, precioCentimos: 0 }));
 });
 
 test('los productos habituales son privados', async () => {

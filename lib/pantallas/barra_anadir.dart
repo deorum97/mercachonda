@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logica/organizar.dart';
+import '../logica/precio.dart';
 import '../logica/texto.dart';
 import '../modelo/articulo.dart';
 import '../modelo/lista_compra.dart';
@@ -84,6 +85,7 @@ class _BarraAnadirState extends State<BarraAnadir> {
         cantidad: _cantidad,
         unidad: _unidad,
         grupoId: _grupoId,
+        precio: precioRecordado(_recordado, _unidad),
       ),
     );
     setState(() {

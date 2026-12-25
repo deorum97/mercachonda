@@ -62,6 +62,20 @@ void main() {
     expect(a.anadidoPor, 'ana');
   });
 
+  test('sin precio no se escribe el campo, y quitarlo lo borra', () async {
+    Future<Map<String, dynamic>> guardado() async =>
+        (await db.doc('listas/l1/articulos/x').get()).data()!;
+    await repo.crearArticulos('l1', const [Articulo(id: 'x', nombre: 'Pan')]);
+    expect(await guardado(), isNot(contains('precioCentimos')));
+    await repo.editarArticulo(
+      'l1',
+      const Articulo(id: 'x', nombre: 'Pan', precio: 120),
+    );
+    expect((await repo.articulos('l1').first).single.precio, 120);
+    await repo.editarArticulo('l1', const Articulo(id: 'x', nombre: 'Pan'));
+    expect(await guardado(), isNot(contains('precioCentimos')));
+  });
+
   test('borrar una lista grande borra también sus artículos', () async {
     await repo.crearArticulos('l1', [
       for (var i = 0; i < 460; i++) Articulo(id: '$i', nombre: 'Prod. $i'),

@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mercachonda/logica/cantidad.dart';
 import 'package:mercachonda/logica/organizar.dart';
+import 'package:mercachonda/logica/precio.dart';
 import 'package:mercachonda/logica/texto.dart';
 import 'package:mercachonda/modelo/articulo.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
+import 'package:mercachonda/modelo/producto.dart';
 import 'package:mercachonda/modelo/unidad.dart';
 
 void main() {
@@ -54,6 +56,41 @@ void main() {
       'Nuevo',
     ]);
     expect(r.cogidos.single.nombre, 'Cogido');
+  });
+
+  test('leer y escribir precios', () {
+    for (final (texto, centimos) in [
+      ('1,20', 120),
+      ('1.2', 120),
+      ('3', 300),
+      (' 0,95 € ', 95),
+      ('19,99', 1999),
+    ]) {
+      expect(leerPrecio(texto), centimos, reason: texto);
+    }
+    for (final malo in ['', '0', '-1', '1,234', 'gratis', '1,2,3', '9999999']) {
+      expect(leerPrecio(malo), isNull, reason: malo);
+    }
+    expect(formatearPrecio(5), '0,05 €');
+    expect(formatearPrecio(12345), '123,45 €');
+  });
+
+  test('importes y total', () {
+    expect(importe(1000, 300, Unidad.gramo), 300);
+    expect(importe(199, 1.5, Unidad.kilo), 299);
+    final total = Total.de(const [
+      Articulo(id: '1', nombre: 'a', cantidad: 2, precio: 95),
+      Articulo(id: '2', nombre: 'b', precio: 100, cogido: true),
+      Articulo(id: '3', nombre: 'c'),
+    ])!;
+    expect((total.total, total.cogido, total.sinPrecio), (290, 100, 1));
+    expect(Total.de(const [Articulo(id: '3', nombre: 'c')]), isNull);
+  });
+
+  test('el precio recordado solo vale para una unidad comparable', () {
+    const queso = Producto(nombre: 'Queso', unidad: Unidad.kilo, precio: 1200);
+    expect(precioRecordado(queso, Unidad.gramo), 1200);
+    expect(precioRecordado(queso, Unidad.paquete), isNull);
   });
 
   test('un producto se repite solo si coincide también la unidad', () {

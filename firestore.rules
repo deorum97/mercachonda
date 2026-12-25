@@ -10,13 +10,20 @@ service cloud.firestore {
       return texto is string && texto.size() > 0 && texto.size() <= maximo;
     }
 
+    // Céntimos, opcional.
+    function precioValido(d) {
+      return !('precioCentimos' in d)
+        || (d.precioCentimos is int && d.precioCentimos > 0 && d.precioCentimos <= 9999999);
+    }
+
     // Cada usuario solo ve los productos que él ha usado.
     match /usuarios/{usuarioId}/productos/{productoId} {
       allow read, delete: if identificado() && request.auth.uid == usuarioId;
       allow create, update: if identificado()
         && request.auth.uid == usuarioId
-        && request.resource.data.keys().hasOnly(['nombre', 'unidad', 'grupo', 'modificado'])
-        && textoValido(request.resource.data.nombre, 100);
+        && request.resource.data.keys().hasOnly(['nombre', 'unidad', 'grupo', 'precioCentimos', 'modificado'])
+        && textoValido(request.resource.data.nombre, 100)
+        && precioValido(request.resource.data);
     }
 
     match /listas/{listaId} {
@@ -54,10 +61,11 @@ service cloud.firestore {
         }
 
         function articuloValido(a) {
-          return a.keys().hasOnly(['nombre', 'cantidad', 'unidad', 'grupoId', 'cogido', 'anadidoPor', 'creado', 'modificado'])
+          return a.keys().hasOnly(['nombre', 'cantidad', 'unidad', 'grupoId', 'precioCentimos', 'cogido', 'anadidoPor', 'creado', 'modificado'])
             && textoValido(a.nombre, 100)
             && a.cantidad is number && a.cantidad > 0 && a.cantidad <= 99999
             && a.unidad in ['ud', 'paquete', 'kg', 'g', 'l', 'ml']
+            && precioValido(a)
             && a.cogido is bool;
         }
 

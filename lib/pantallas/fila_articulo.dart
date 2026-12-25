@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logica/cantidad.dart';
+import '../logica/precio.dart';
 import '../modelo/articulo.dart';
 import 'selector_cantidad.dart';
 
@@ -50,6 +51,14 @@ class FilaArticulo extends StatelessWidget {
                 )
               : null,
         ),
+        subtitle: switch (importeDe(a)) {
+          null => null,
+          final cuesta when cuesta == a.precio => Text(formatearPrecio(cuesta)),
+          final cuesta => Text(
+            '${formatearPrecio(cuesta)} · '
+            '${formatearPrecio(a.precio!)}/${a.unidad.base.etiqueta}',
+          ),
+        },
         trailing: a.cogido
             ? Padding(
                 padding: const EdgeInsets.only(right: 12),

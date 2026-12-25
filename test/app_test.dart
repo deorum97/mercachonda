@@ -158,6 +158,44 @@ void main() {
     expect((a.unidad.codigo, a.grupoId), ('kg', 'f'));
   });
 
+  testWidgets('poner precio, ver el total y recordarlo', (t) async {
+    final precio = find.byKey(const ValueKey('precio'));
+    await abrirCasa(t);
+    await anadir(t, 'Leche');
+    await anadir(t, 'Pan');
+    expect(find.textContaining('Total'), findsNothing);
+    await t.tap(find.byTooltip('Añadir uno más').first);
+    await t.pumpAndSettle();
+    await t.longPress(find.text('Leche'));
+    await t.pumpAndSettle();
+    await t.enterText(precio, 'x');
+    await t.pump();
+    expect(find.text('Escribe un precio como 1,20'), findsOneWidget);
+    await t.enterText(precio, '0,95');
+    await t.pump();
+    expect(find.text('Total: 1,90 €'), findsOneWidget);
+    await t.ensureVisible(find.text('Guardar'));
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(find.text('1,90 € · 0,95 €/ud.'), findsOneWidget);
+    expect(find.text('Total: 1,90 €'), findsOneWidget);
+    expect(find.text('1 sin precio'), findsOneWidget);
+
+    // Cambiar la cantidad conserva el precio.
+    await t.tap(find.byTooltip('Añadir uno más').first);
+    await t.pumpAndSettle();
+    expect(find.text('Total: 2,85 €'), findsOneWidget);
+
+    await t.tap(find.text('Leche'));
+    await t.pumpAndSettle();
+    expect(find.text('Cogido: 2,85 € · 1 sin precio'), findsOneWidget);
+
+    await t.drag(find.text('Leche'), const Offset(-400, 0));
+    await t.pumpAndSettle();
+    await anadir(t, 'leche');
+    expect(find.text('Total: 0,95 €'), findsOneWidget);
+  });
+
   testWidgets('borrar deslizando se puede deshacer', (t) async {
     await abrirCasa(t);
     await anadir(t, 'Pan');

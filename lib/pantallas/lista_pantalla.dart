@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/repositorio.dart';
 import '../logica/cantidad.dart';
 import '../logica/organizar.dart';
+import '../logica/precio.dart';
 import '../logica/texto.dart';
 import '../modelo/articulo.dart';
 import '../modelo/lista_compra.dart';
@@ -64,6 +65,7 @@ class _ListaPantallaState extends State<ListaPantalla> {
           cantidad: cantidad,
           unidad: repetido.unidad,
           grupoId: nuevo.grupoId ?? repetido.grupoId,
+          precio: repetido.precio ?? nuevo.precio,
         ),
       );
       if (repetido.cogido) _marcar([repetido], false);
@@ -83,24 +85,18 @@ class _ListaPantallaState extends State<ListaPantalla> {
     guardar(
       context,
       _repo.recordarProducto(
-        Producto(nombre: a.nombre, unidad: a.unidad, grupo: grupo?.nombre),
+        Producto(
+          nombre: a.nombre,
+          unidad: a.unidad,
+          grupo: grupo?.nombre,
+          precio: a.precio,
+        ),
       ),
     );
   }
 
-  void _cambiarCantidad(Articulo a, double cantidad) => guardar(
-    context,
-    _repo.editarArticulo(
-      _listaId,
-      Articulo(
-        id: a.id,
-        nombre: a.nombre,
-        cantidad: cantidad,
-        unidad: a.unidad,
-        grupoId: a.grupoId,
-      ),
-    ),
-  );
+  void _cambiarCantidad(Articulo a, double cantidad) =>
+      guardar(context, _repo.editarArticulo(_listaId, a.conCantidad(cantidad)));
 
   void _marcar(List<Articulo> articulos, bool cogido) => guardar(
     context,
@@ -227,6 +223,8 @@ class _ListaPantallaState extends State<ListaPantalla> {
                       ),
                     ),
                   ),
+                  if (Total.de(articulos ?? const []) case final total?)
+                    _BarraTotal(total),
                   if (articulos != null && !estado.hasError)
                     StreamBuilder(
                       stream: _productos,
@@ -326,6 +324,33 @@ class _Titulo extends StatelessWidget {
             ),
           ),
           ?menu,
+        ],
+      ),
+    );
+  }
+}
+
+class _BarraTotal extends StatelessWidget {
+  const _BarraTotal(this.total);
+
+  final Total total;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final detalles = [
+      if (total.cogido > 0) 'Cogido: ${formatearPrecio(total.cogido)}',
+      if (total.sinPrecio > 0) '${total.sinPrecio} sin precio',
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(detalles, style: tema.textTheme.bodySmall)),
+          Text(
+            'Total: ${formatearPrecio(total.total)}',
+            style: tema.textTheme.titleMedium,
+          ),
         ],
       ),
     );

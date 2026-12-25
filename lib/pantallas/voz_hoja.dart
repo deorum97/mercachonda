@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logica/cantidad.dart';
 import '../logica/interpretar.dart';
 import '../logica/organizar.dart';
+import '../logica/precio.dart';
 import '../logica/texto.dart';
 import '../modelo/articulo.dart';
 import '../modelo/lista_compra.dart';
@@ -101,6 +102,7 @@ class _VozHojaState extends State<VozHoja> {
         grupoId:
             repetido?.grupoId ??
             grupoPorNombre(widget.grupos, recordado?.grupo)?.id,
+        precio: repetido?.precio ?? precioRecordado(recordado, unidad),
       );
       if (repetido == null) {
         _articulos.add(articulo);
@@ -233,16 +235,7 @@ class _VozHojaState extends State<VozHoja> {
         cantidad: a.cantidad,
         unidad: a.unidad,
         alTocar: () => _editar(a),
-        alCambiar: (cantidad) => _cambiar(
-          a,
-          Articulo(
-            id: a.id,
-            nombre: a.nombre,
-            cantidad: cantidad,
-            unidad: a.unidad,
-            grupoId: a.grupoId,
-          ),
-        ),
+        alCambiar: (cantidad) => _cambiar(a, a.conCantidad(cantidad)),
       ),
     );
   }

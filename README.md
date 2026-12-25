@@ -17,6 +17,7 @@ Descárgala solo desde aquí.
 
 | Versión | Qué trajo |
 |---|---|
+| [1.2.0](https://github.com/deorum97/mercachonda/releases/tag/v1.2.0) | Precios de los productos, total de la lista y de lo cogido |
 | [1.1.0](https://github.com/deorum97/mercachonda/releases/tag/v1.1.0) | Aviso de versión nueva con sus novedades al abrir la app, y búsqueda de actualizaciones desde el menú de la cuenta |
 | [1.0.0 (4)](https://github.com/deorum97/mercachonda/releases/tag/apk-4) | Entrar con correo y contraseña o con Google, recuperar la contraseña y cerrar sesión. Primera que guarda listas |
 | [1.0.0 (1)](https://github.com/deorum97/mercachonda/releases/tag/apk-1) | Listas, grupos, cantidades y tachar; añadir productos por voz. Sin conectar a Firebase: solo muestra un aviso |
@@ -30,6 +31,7 @@ pierden, porque están en la cuenta.
 - Añadir productos **escribiendo** o **hablando**: "dos leches, un kilo de tomates y pan".
 - Indicar cuánto se quiere de cada cosa: unidades, paquetes, kilos, litros...
 - Organizar los productos en grupos con el nombre que se elija ("Frutería", "Limpieza").
+- Poner **precios** y ver el total de la compra.
 - **Compartir** listas y ver los cambios de los demás al momento.
 - Que funcione **sin cobertura**, algo habitual dentro de un supermercado.
 - Entrar con correo y contraseña o con Google.
@@ -52,13 +54,13 @@ reinstalar la app. Solo hace falta internet para entrar la primera vez.
 ### Cómo se usa
 
 - **Tocar** un producto lo tacha y lo baja a "Cogido"; tocarlo otra vez lo devuelve.
-- **Mantener pulsado**, o tocar la cantidad, abre la edición: nombre, cantidad, unidad y grupo.
+- **Mantener pulsado**, o tocar la cantidad, abre la edición: nombre, cantidad, unidad, precio y grupo.
 - **Deslizar** a la izquierda lo borra, con opción de deshacer.
 - El **micrófono** escucha, enseña lo entendido para corregirlo y solo entonces lo añade.
   Entiende frases como "medio kilo de fresas", "una docena de huevos" o "cuarto y mitad
   de jamón", y separa los productos aunque se digan seguidos.
 - Repetir un producto pendiente suma la cantidad en vez de duplicarlo.
-- La app recuerda la unidad y el grupo de cada producto y los propone la próxima vez.
+- La app recuerda la unidad, el grupo y el precio de cada producto y los propone la próxima vez.
 - Los grupos se ordenan arrastrando, por ejemplo según se recorre la tienda.
 
 ## Cómo se plantea
@@ -96,10 +98,12 @@ firestore.rules
 ### Datos
 
 ```
-usuarios/{usuario}/productos/{producto}   nombre, unidad y grupo habituales
+usuarios/{usuario}/productos/{producto}   nombre, unidad, grupo y precioCentimos habituales
 listas/{lista}                            nombre, duenoId, miembros, grupos, creado, modificado
-listas/{lista}/articulos/{articulo}       nombre, cantidad, unidad, grupoId, cogido, anadidoPor, creado, modificado
+listas/{lista}/articulos/{articulo}       nombre, cantidad, unidad, grupoId, precioCentimos, cogido, anadidoPor, creado, modificado
 ```
+
+El precio es por kilo aunque la cantidad esté en gramos, y por litro si está en mililitros.
 
 `firestore.rules` garantiza que solo los miembros ven y cambian una lista, y que
 solo quien la creó puede borrarla. Los miembros no se pueden modificar hasta la fase 4.

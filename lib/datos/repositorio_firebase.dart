@@ -98,6 +98,7 @@ class RepositorioFirebase implements Repositorio {
         final creado = a.creado;
         lote.set(_articulos(listaId).doc(a.id), {
           ..._editable(a),
+          'precioCentimos': ?a.precio,
           'cogido': a.cogido,
           'anadidoPor': a.anadidoPor ?? _usuarioId,
           'creado': creado == null
@@ -108,7 +109,10 @@ class RepositorioFirebase implements Repositorio {
 
   @override
   Future<void> editarArticulo(String listaId, Articulo articulo) =>
-      _articulos(listaId).doc(articulo.id).update(_editable(articulo));
+      _articulos(listaId).doc(articulo.id).update({
+        ..._editable(articulo),
+        'precioCentimos': articulo.precio ?? FieldValue.delete(),
+      });
 
   @override
   Future<void> marcarArticulos(String listaId, List<String> ids, bool cogido) =>
@@ -132,6 +136,7 @@ class RepositorioFirebase implements Repositorio {
           nombre: d.data()['nombre'] as String,
           unidad: Unidad.desdeCodigo(d.data()['unidad']),
           grupo: d.data()['grupo'] as String?,
+          precio: (d.data()['precioCentimos'] as num?)?.toInt(),
         ),
     },
   );
@@ -142,6 +147,7 @@ class RepositorioFirebase implements Repositorio {
         'nombre': producto.nombre,
         'unidad': producto.unidad.codigo,
         'grupo': producto.grupo,
+        'precioCentimos': ?producto.precio,
         'modificado': FieldValue.serverTimestamp(),
       });
 
@@ -196,6 +202,7 @@ class RepositorioFirebase implements Repositorio {
     cantidad: (d['cantidad'] as num).toDouble(),
     unidad: Unidad.desdeCodigo(d['unidad']),
     grupoId: d['grupoId'] as String?,
+    precio: (d['precioCentimos'] as num?)?.toInt(),
     cogido: d['cogido'] as bool,
     anadidoPor: d['anadidoPor'] as String?,
     creado: (d['creado'] as Timestamp?)?.toDate(),

@@ -32,7 +32,7 @@ abstract interface class Repositorio {
   /// Conserva el id y la fecha de cada artículo, para poder deshacer borrados.
   Future<void> crearArticulos(String listaId, List<Articulo> articulos);
 
-  /// Guarda nombre, cantidad, unidad y grupo. No toca `cogido`, para no pisar
+  /// Guarda nombre, cantidad, unidad, grupo y precio. No toca `cogido`, para no pisar
   /// lo que otra persona haya marcado mientras tanto.
   Future<void> editarArticulo(String listaId, Articulo articulo);
   Future<void> marcarArticulos(String listaId, List<String> ids, bool cogido);
