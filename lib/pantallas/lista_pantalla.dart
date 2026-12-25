@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/repositorio.dart';
+import '../datos/sesion.dart';
 import '../logica/cantidad.dart';
 import '../logica/organizar.dart';
 import '../logica/precio.dart';
@@ -8,8 +9,9 @@ import '../logica/texto.dart';
 import '../modelo/articulo.dart';
 import '../modelo/lista_compra.dart';
 import '../modelo/producto.dart';
-import 'barra_anadir.dart';
 import '../voz/dictado.dart';
+import 'barra_anadir.dart';
+import 'compartir_pantalla.dart';
 import 'comun.dart';
 import 'editar_articulo.dart';
 import 'fila_articulo.dart';
@@ -21,11 +23,13 @@ class ListaPantalla extends StatefulWidget {
   const ListaPantalla({
     super.key,
     required this.repo,
+    required this.usuario,
     required this.dictado,
     required this.listaId,
   });
 
   final Repositorio repo;
+  final Usuario usuario;
   final Dictado dictado;
   final String listaId;
 
@@ -170,6 +174,17 @@ class _ListaPantallaState extends State<ListaPantalla> {
     ),
   );
 
+  void _compartir() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => CompartirPantalla(
+        repo: _repo,
+        usuario: widget.usuario,
+        listaId: _listaId,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: _lista,
@@ -178,16 +193,11 @@ class _ListaPantallaState extends State<ListaPantalla> {
         return Scaffold(appBar: AppBar(), body: const Aviso.error());
       }
       if (!estadoLista.hasData) {
-        final borrada = estadoLista.connectionState == ConnectionState.active;
         return Scaffold(
           appBar: AppBar(),
-          body: borrada
-              ? const Aviso(
-                  icono: Icons.delete_outline,
-                  titulo: 'Esta lista ya no existe',
-                  texto: 'Puede que la hayan borrado desde otro móvil.',
-                )
-              : const Cargando(),
+          body: estadoLista.connectionState == ConnectionState.waiting
+              ? const Cargando()
+              : const Aviso.sinAcceso(),
         );
       }
       final lista = estadoLista.data!;
@@ -201,6 +211,11 @@ class _ListaPantallaState extends State<ListaPantalla> {
             appBar: AppBar(
               title: Text(lista.nombre),
               actions: [
+                IconButton(
+                  onPressed: _compartir,
+                  tooltip: 'Compartir',
+                  icon: const Icon(Icons.group_outlined),
+                ),
                 IconButton(
                   onPressed: _abrirGrupos,
                   tooltip: 'Grupos',

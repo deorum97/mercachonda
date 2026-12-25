@@ -18,6 +18,7 @@ Descárgala solo desde aquí.
 
 | Versión | Qué trajo |
 |---|---|
+| [1.5.0](https://github.com/deorum97/mercachonda/releases/tag/v1.5.0) | Compartir listas con un código de invitación |
 | [1.4.0](https://github.com/deorum97/mercachonda/releases/tag/v1.4.0) | La app descarga las versiones nuevas y abre el instalador |
 | [1.3.0](https://github.com/deorum97/mercachonda/releases/tag/v1.3.0) | Novedades en el menú del perfil y tras actualizar; el aviso de versión nueva es más fiable |
 | [1.2.0](https://github.com/deorum97/mercachonda/releases/tag/v1.2.0) | Precios de los productos, total de la lista y de lo cogido |
@@ -48,7 +49,7 @@ Primero para Android; iPhone, más adelante.
 | 1. App básica | Listas, grupos, productos por teclado, cantidades y tachar | Hecha |
 | 2. Voz | Dictado en español, interpretación y confirmación antes de añadir | Hecha, falta probarla en un móvil |
 | 3. Login | Correo y contraseña o Google, recuperar la contraseña y cerrar sesión | Hecha, falta probar Google en un móvil |
-| 4. Compartir | Invitaciones, miembros y cambios en tiempo real | Pendiente |
+| 4. Compartir | Invitaciones, miembros y cambios en tiempo real | Hecha, falta probarla con dos móviles |
 | 5. Publicación | Icono, firma, borrado de cuenta (lo exige Google Play), quitar la actualización desde GitHub (no la permite), pruebas y Google Play | Pendiente |
 
 Las listas están ligadas a la cuenta: se recuperan al entrar desde otro móvil o tras
@@ -64,6 +65,9 @@ reinstalar la app. Solo hace falta internet para entrar la primera vez.
   de jamón", y separa los productos aunque se digan seguidos.
 - Repetir un producto pendiente suma la cantidad en vez de duplicarlo.
 - La app recuerda la unidad, el grupo y el precio de cada producto y los propone la próxima vez.
+- **Compartir**: quien creó la lista genera un código, que caduca a los 7 días, y lo envía.
+  La otra persona toca "Unirme a una lista" y lo escribe. Todos pueden cambiar la lista;
+  solo quien la creó puede invitar, quitar a alguien o borrarla.
 - Los grupos se ordenan arrastrando, por ejemplo según se recorre la tienda.
 
 ## Cómo se plantea
@@ -102,14 +106,17 @@ firestore.rules
 
 ```
 usuarios/{usuario}/productos/{producto}   nombre, unidad, grupo y precioCentimos habituales
-listas/{lista}                            nombre, duenoId, miembros, grupos, creado, modificado
+listas/{lista}                            nombre, duenoId, miembros, nombres, grupos, invitacion, entradas, creado, modificado
+invitaciones/{codigo}                     listaId, creadoPor, caduca
 listas/{lista}/articulos/{articulo}       nombre, cantidad, unidad, grupoId, precioCentimos, cogido, anadidoPor, creado, modificado
 ```
 
 El precio es por kilo aunque la cantidad esté en gramos, y por litro si está en mililitros.
 
 `firestore.rules` garantiza que solo los miembros ven y cambian una lista, y que
-solo quien la creó puede borrarla. Los miembros no se pueden modificar hasta la fase 4.
+solo quien la creó puede borrarla. Para entrar hay que escribir en `entradas` el código
+vigente, que está en `invitacion` y solo leen los miembros; `invitaciones` únicamente
+sirve para encontrar la lista a partir del código. Cada lista admite 20 personas.
 
 ## Desarrollo
 

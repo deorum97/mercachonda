@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mercachonda/datos/reintentos.dart';
+import 'package:mercachonda/datos/repositorio.dart';
 import 'package:mercachonda/datos/repositorio_firebase.dart';
 import 'package:mercachonda/modelo/articulo.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
@@ -25,6 +27,42 @@ void main() {
     expect(listas.map((l) => l.nombre), ['Casa']);
     expect(listas.single.duenoId, 'ana');
   });
+
+  test('invitar, entrar una sola vez, quitar y no poder volver', () async {
+    final bea = RepositorioFirebase(db, 'bea');
+    Future<ListaCompra> casa() async => (await repo.lista('l1').first)!;
+    await repo.invitar(await casa(), 'Ana');
+    final primero = (await casa()).invitacion!.codigo;
+    await repo.invitar(await casa(), 'Ana');
+    final codigo = (await casa()).invitacion!.codigo;
+    expect(bea.unirse(primero, 'Bea'), throwsA(FalloCompartir.codigoNoValido));
+    expect(await bea.unirse(codigo, 'Bea'), 'l1');
+    expect(await bea.unirse(codigo, 'Bea'), 'l1');
+    expect((await casa()).miembros, ['ana', 'bea']);
+    expect((await casa()).nombres, {'ana': 'Ana', 'bea': 'Bea'});
+
+    await repo.quitarMiembro(await casa(), 'bea');
+    expect((await casa()).miembros, ['ana']);
+    expect((await casa()).nombres, {'ana': 'Ana'});
+    expect(bea.unirse(codigo, 'Bea'), throwsA(FalloCompartir.codigoNoValido));
+  });
+
+  test(
+    'un código caducado no vale, y borrar la lista borra el código',
+    () async {
+      await repo.invitar((await repo.lista('l1').first)!, 'Ana');
+      final codigo = (await repo.lista('l1').first)!.invitacion!.codigo;
+      await db.doc('invitaciones/$codigo').update({
+        'caduca': Timestamp.fromDate(DateTime(2020)),
+      });
+      await expectLater(
+        RepositorioFirebase(db, 'bea').unirse(codigo, 'Bea'),
+        throwsA(FalloCompartir.caducado),
+      );
+      await repo.borrarLista('l1');
+      expect((await db.collection('invitaciones').get()).docs, isEmpty);
+    },
+  );
 
   test('crear, renombrar, ordenar y borrar grupos', () async {
     await repo.guardarGrupos('l1', const [

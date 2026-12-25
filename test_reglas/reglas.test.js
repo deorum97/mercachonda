@@ -4,7 +4,7 @@ import {
   assertFails, assertSucceeds, initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -97,6 +97,98 @@ test('los miembros gestionan artículos válidos', async () => {
   await assertFails(setDoc(doc(db, 'listas/l1/articulos/a4'), articulo({ unidad: 'arroba' })));
   await assertFails(setDoc(doc(db, 'listas/l1/articulos/a5'), articulo({ otro: 1 })));
   await assertFails(setDoc(doc(como('carlos'), 'listas/l1/articulos/a6'), articulo()));
+});
+
+const CODIGO = 'ABCD2345';
+const dia = 24 * 3600 * 1000;
+// Lo que hace la app al entrar con un código.
+const entrar = (uid, codigo, cambios = {}) => updateDoc(doc(como(uid), 'listas/l1'), {
+  miembros: arrayUnion(uid), [`nombres.${uid}`]: uid, [`entradas.${uid}`]: codigo, ...cambios,
+});
+const invitar = (uid, { codigo = CODIGO, caduca = new Date(Date.now() + 7 * dia) } = {}) => {
+  const db = como(uid);
+  const lote = writeBatch(db);
+  lote.set(doc(db, 'invitaciones', codigo), { listaId: 'l1', creadoPor: uid, caduca });
+  lote.update(doc(db, 'listas/l1'), { invitacion: { codigo, caduca }, [`nombres.${uid}`]: uid });
+  return lote.commit();
+};
+
+test('solo el dueño invita, y los códigos no se pueden listar', async () => {
+  await assertFails(invitar('bea'));
+  await assertFails(invitar('carlos'));
+  await assertFails(invitar('ana', { codigo: 'corto' }));
+  await assertSucceeds(invitar('ana'));
+  await assertSucceeds(getDoc(doc(como('carlos'), 'invitaciones', CODIGO)));
+  await assertFails(getDoc(doc(anonimo(), 'invitaciones', CODIGO)));
+  await assertFails(getDocs(collection(como('carlos'), 'invitaciones')));
+  await assertFails(updateDoc(doc(como('bea'), 'listas/l1'), { invitacion: { codigo: 'ZZZZ9999' } }));
+});
+
+test('se entra con el código y se gana acceso', async () => {
+  await assertFails(entrar('carlos', CODIGO));
+  await invitar('ana');
+  await assertFails(entrar('carlos', 'ZZZZ9999'));
+  await assertFails(getDoc(doc(como('carlos'), 'listas/l1')));
+  await assertSucceeds(entrar('carlos', CODIGO));
+  await assertSucceeds(getDocs(collection(como('carlos'), 'listas/l1/articulos')));
+});
+
+test('no se entra sin escribir el código aunque otro lo usara antes', async () => {
+  await invitar('ana');
+  await entrar('carlos', CODIGO);
+  await assertFails(updateDoc(doc(como('dani'), 'listas/l1'), { miembros: arrayUnion('dani') }));
+});
+
+test('al entrar no se puede cambiar nada más ni meter a otros', async () => {
+  await invitar('ana');
+  await assertFails(entrar('carlos', CODIGO, { nombre: 'Mía' }));
+  await assertFails(entrar('carlos', CODIGO, { duenoId: 'carlos' }));
+  await assertFails(entrar('carlos', CODIGO, { miembros: arrayUnion('carlos', 'dani') }));
+  await assertFails(entrar('carlos', CODIGO, { miembros: ['carlos'] }));
+  await assertFails(entrar('carlos', CODIGO, { 'nombres.ana': 'Tonta' }));
+});
+
+test('un código caducado o anulado no vale', async () => {
+  await invitar('ana', { caduca: new Date(Date.now() - 1000) });
+  await assertFails(entrar('carlos', CODIGO));
+  await invitar('ana', { codigo: 'WXYZ6789' });
+  await assertFails(entrar('carlos', CODIGO));
+  await assertSucceeds(updateDoc(doc(como('ana'), 'listas/l1'), { invitacion: deleteField() }));
+  await assertFails(entrar('carlos', 'WXYZ6789'));
+});
+
+test('un miembro puede salir, pero no echar a otros', async () => {
+  const ref = doc(como('bea'), 'listas/l1');
+  await assertFails(updateDoc(ref, { miembros: arrayRemove('ana') }));
+  await assertFails(updateDoc(ref, { 'nombres.ana': 'Otra' }));
+  await assertSucceeds(updateDoc(ref, { 'nombres.bea': 'Bea' }));
+  await assertSucceeds(updateDoc(ref, { miembros: arrayRemove('bea'), 'nombres.bea': deleteField(), 'entradas.bea': deleteField() }));
+  await assertFails(getDoc(ref));
+});
+
+test('el dueño echa a un miembro, que no puede volver', async () => {
+  await invitar('ana');
+  await entrar('carlos', CODIGO);
+  const db = como('ana');
+  const lote = writeBatch(db);
+  lote.update(doc(db, 'listas/l1'), {
+    miembros: arrayRemove('carlos'), 'nombres.carlos': deleteField(), 'entradas.carlos': deleteField(), invitacion: deleteField(),
+  });
+  lote.delete(doc(db, 'invitaciones', CODIGO));
+  await assertSucceeds(lote.commit());
+  await assertFails(getDoc(doc(como('carlos'), 'listas/l1')));
+  await assertFails(entrar('carlos', CODIGO));
+  // Ni puede salirse ni añadir a quien quiera sin invitación.
+  await assertFails(updateDoc(doc(db, 'listas/l1'), { miembros: arrayRemove('ana') }));
+  await assertFails(updateDoc(doc(db, 'listas/l1'), { miembros: arrayUnion('dani') }));
+});
+
+test('nadie borra ni pisa el código de otro', async () => {
+  await invitar('ana');
+  await assertFails(deleteDoc(doc(como('carlos'), 'invitaciones', CODIGO)));
+  await entorno.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'listas/l2'), lista({ duenoId: 'carlos', miembros: ['carlos'] })));
+  await assertFails(setDoc(doc(como('carlos'), 'invitaciones', CODIGO), { listaId: 'l2', creadoPor: 'carlos', caduca: new Date() }));
+  await assertSucceeds(deleteDoc(doc(como('ana'), 'invitaciones', 'NQEX2222')));
 });
 
 test('el precio es opcional y son céntimos enteros positivos', async () => {

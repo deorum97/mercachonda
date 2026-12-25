@@ -1,3 +1,5 @@
+import 'invitacion.dart';
+
 /// Apartado con nombre libre dentro de una lista: "Frutería", "Limpieza"...
 class Grupo {
   const Grupo({required this.id, required this.nombre, required this.orden});
@@ -13,6 +15,8 @@ class ListaCompra {
     required this.nombre,
     required this.duenoId,
     required this.miembros,
+    this.nombres = const {},
+    this.invitacion,
     this.grupos = const [],
     this.creado,
   });
@@ -21,6 +25,16 @@ class ListaCompra {
   final String nombre;
   final String duenoId;
   final List<String> miembros;
+
+  static const maximoNombreMiembro = 40;
+
+  /// Cómo se llama cada miembro, por id. Falta en quien nunca ha compartido.
+  final Map<String, String> nombres;
+
+  String nombreDe(String miembro) => nombres[miembro] ?? 'Sin nombre';
+
+  /// Última invitación creada; puede haber caducado.
+  final Invitacion? invitacion;
 
   /// Ordenados por [Grupo.orden].
   final List<Grupo> grupos;

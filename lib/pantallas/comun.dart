@@ -26,6 +26,12 @@ class Aviso extends StatelessWidget {
       texto = 'Vuelve atrás e inténtalo de nuevo.',
       accion = null;
 
+  const Aviso.sinAcceso({super.key})
+    : icono = Icons.delete_outline,
+      titulo = 'Ya no puedes ver esta lista',
+      texto = 'La han borrado o ya no la comparten contigo.',
+      accion = null;
+
   final IconData icono;
   final String titulo;
   final String texto;

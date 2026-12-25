@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart' hide Filter;
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mercachonda/app.dart';
@@ -20,6 +22,7 @@ void main() {
   // Un toque que cae sobre otro elemento debe hacer fallar el test.
   WidgetController.hitTestWarningShouldBeFatal = true;
 
+  late FirebaseFirestore db;
   late RepositorioFirebase repo;
 
   late _DictadoFalso dictado;
@@ -27,7 +30,8 @@ void main() {
   late _ActualizacionesFalsas actualizaciones;
 
   setUp(() {
-    repo = RepositorioFirebase(FakeFirebaseFirestore(), 'ana');
+    db = FakeFirebaseFirestore();
+    repo = RepositorioFirebase(db, 'ana');
     dictado = _DictadoFalso();
     actualizaciones = _ActualizacionesFalsas();
     sesion = _SesionFalsa(repo)..actual = _ana;
@@ -207,6 +211,88 @@ void main() {
     expect(find.text('Pan'), findsOneWidget);
   });
 
+  testWidgets('crear un código, enviarlo y quitar a quien entró', (t) async {
+    final enviado = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/share'),
+      (llamada) async {
+        enviado.add((llamada.arguments as Map)['text'] as String);
+        return 'dev.fluttercommunity.plus/share/unavailable';
+      },
+    );
+    await abrirCasa(t);
+    await t.tap(find.byTooltip('Compartir'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Crear código'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Ana');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(find.text('Ana (tú)'), findsOneWidget);
+
+    final invitacion = (await t.runAsync(() => repo.lista('l1').first))!
+        .invitacion!;
+    expect(find.text(invitacion.legible), findsOneWidget);
+    await t.tap(find.text('Enviar invitación'));
+    await t.pumpAndSettle();
+    expect(enviado.single, contains(invitacion.legible));
+
+    await t.runAsync(
+      () => RepositorioFirebase(db, 'bea').unirse(invitacion.codigo, 'Bea'),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Quitar a Bea'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Quitar'));
+    await t.pumpAndSettle();
+    expect(find.text('Bea'), findsNothing);
+    expect(find.text('Crear código'), findsOneWidget);
+  });
+
+  testWidgets('unirse con un código, ver los cambios y salir', (t) async {
+    final bea = RepositorioFirebase(db, 'bea');
+    final codigo = (await t.runAsync(() async {
+      await bea.crearLista('l2', 'Piso');
+      await bea.invitar((await bea.lista('l2').first)!, 'Bea');
+      return (await bea.lista('l2').first)!.invitacion!.codigo;
+    }))!;
+    await abrir(t);
+    await t.tap(find.text('Unirme a una lista'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('nombre')), 'Ana');
+    for (final (malo, aviso) in [
+      ('hola', 'El código tiene 8'),
+      ('ZZZZ-9999', 'no existe'),
+    ]) {
+      await t.enterText(find.byKey(const ValueKey('codigo')), malo);
+      await t.tap(find.text('Entrar'));
+      await t.pumpAndSettle();
+      expect(find.textContaining(aviso), findsOneWidget);
+    }
+    await t.enterText(
+      find.byKey(const ValueKey('codigo')),
+      '${codigo.substring(0, 4)} ${codigo.substring(4)}'.toLowerCase(),
+    );
+    await t.tap(find.text('Entrar'));
+    await t.pumpAndSettle();
+    expect(find.text('La lista está vacía'), findsOneWidget);
+    await bea.crearArticulos('l2', const [Articulo(id: 'x', nombre: 'Pan')]);
+    await t.pumpAndSettle();
+    expect(find.text('Pan'), findsOneWidget);
+
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Con Bea'), findsOneWidget);
+    await t.tap(find.byTooltip('Opciones de Piso'));
+    await t.pumpAndSettle();
+    expect(find.text('Borrar'), findsNothing);
+    await t.tap(find.text('Salir de la lista'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Salir'));
+    await t.pumpAndSettle();
+    expect(find.text('Aún no tienes listas'), findsOneWidget);
+  });
+
   testWidgets('crear un grupo, sin repetir nombres', (t) async {
     await abrirCasa(t);
     await t.tap(find.byTooltip('Grupos'));
@@ -227,7 +313,7 @@ void main() {
     await abrirCasa(t);
     await repo.borrarLista('l1');
     await t.pumpAndSettle();
-    expect(find.text('Esta lista ya no existe'), findsOneWidget);
+    expect(find.text('Ya no puedes ver esta lista'), findsOneWidget);
   });
 
   testWidgets('fallo de conexión: explica y deja reintentar', (t) async {

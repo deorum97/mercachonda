@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.5.0",
+    "novedades": [
+      "Comparte tus listas: crea un código, envíalo y los cambios de todos se ven al momento.",
+      "Para entrar en la lista de otra persona, toca \"Unirme a una lista\" y escribe su código.",
+      "Puedes ver quién está en cada lista, quitar a alguien o salir de ella."
+    ]
+  },
+  {
     "version": "1.4.0",
     "novedades": [
       "Las versiones nuevas se descargan dentro de la app, sin pasar por GitHub.",

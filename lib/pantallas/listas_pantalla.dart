@@ -7,9 +7,11 @@ import '../modelo/lista_compra.dart';
 import '../version/actualizaciones.dart';
 import '../voz/dictado.dart';
 import 'aviso_version.dart';
+import 'compartir_pantalla.dart';
 import 'comun.dart';
 import 'lista_pantalla.dart';
 import 'novedades_pantalla.dart';
+import 'unirse_dialogo.dart';
 
 /// "Mis listas".
 class ListasPantalla extends StatefulWidget {
@@ -34,11 +36,17 @@ class _ListasPantallaState extends State<ListasPantalla> {
   late final Repositorio _repo = widget.sesion.repositorio(widget.usuario);
   late final _listas = _repo.listas();
 
+  String get _yo => widget.usuario.id;
+
   void _abrir(String id) => Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) =>
-          ListaPantalla(repo: _repo, dictado: widget.dictado, listaId: id),
+      builder: (_) => ListaPantalla(
+        repo: _repo,
+        usuario: widget.usuario,
+        dictado: widget.dictado,
+        listaId: id,
+      ),
     ),
   );
 
@@ -52,6 +60,37 @@ class _ListasPantallaState extends State<ListasPantalla> {
     final id = nuevoId();
     guardar(context, _repo.crearLista(id, nombre));
     _abrir(id);
+  }
+
+  Future<void> _unirse(List<ListaCompra> listas) async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (_) => UnirseDialogo(
+        repo: _repo,
+        // El que ya se usa en otra lista o, si no, el de Google.
+        nombre:
+            listas.map((l) => l.nombres[_yo]).nonNulls.firstOrNull ??
+            widget.usuario.nombre ??
+            '',
+      ),
+    );
+    if (id != null && mounted) _abrir(id);
+  }
+
+  void _compartir(ListaCompra lista) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => CompartirPantalla(
+        repo: _repo,
+        usuario: widget.usuario,
+        listaId: lista.id,
+      ),
+    ),
+  );
+
+  Future<void> _salirDe(ListaCompra lista) async {
+    if (!await confirmarSalida(context, lista) || !mounted) return;
+    guardar(context, _repo.salirDeLista(lista.id));
   }
 
   Future<void> _renombrar(ListaCompra lista) async {
@@ -69,7 +108,10 @@ class _ListasPantallaState extends State<ListasPantalla> {
     final seguro = await confirmar(
       context,
       titulo: '¿Borrar "${lista.nombre}"?',
-      texto: 'Se borrarán también todos sus productos. No se puede deshacer.',
+      texto: lista.miembros.length > 1
+          ? 'Se borrará para todos los que la comparten, con sus productos. '
+                'No se puede deshacer.'
+          : 'Se borrarán también todos sus productos. No se puede deshacer.',
       accion: 'Borrar',
     );
     if (!seguro || !mounted) return;
@@ -143,10 +185,11 @@ class _ListasPantallaState extends State<ListasPantalla> {
         final listas = estado.data;
         if (listas == null) return const Cargando();
         if (listas.isEmpty) {
-          return const Aviso(
+          return Aviso(
             icono: Icons.shopping_basket_outlined,
             titulo: 'Aún no tienes listas',
             texto: 'Crea la primera con el botón "Nueva lista".',
+            accion: _botonUnirse(listas),
           );
         }
         return ListView(
@@ -158,26 +201,52 @@ class _ListasPantallaState extends State<ListasPantalla> {
                 child: ListTile(
                   leading: const Icon(Icons.shopping_basket_outlined),
                   title: Text(lista.nombre),
+                  subtitle: lista.miembros.length > 1
+                      ? Text(
+                          'Con ${[for (final m in lista.miembros)
+                            if (m != _yo) lista.nombreDe(m)].join(', ')}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : null,
                   onTap: () => _abrir(lista.id),
                   trailing: PopupMenuButton<void Function()>(
                     tooltip: 'Opciones de ${lista.nombre}',
                     onSelected: (accion) => accion(),
                     itemBuilder: (_) => [
                       PopupMenuItem(
+                        value: () => _compartir(lista),
+                        child: const Text('Compartir'),
+                      ),
+                      PopupMenuItem(
                         value: () => _renombrar(lista),
                         child: const Text('Cambiar nombre'),
                       ),
-                      PopupMenuItem(
-                        value: () => _borrar(lista),
-                        child: const Text('Borrar'),
-                      ),
+                      if (lista.duenoId == _yo)
+                        PopupMenuItem(
+                          value: () => _borrar(lista),
+                          child: const Text('Borrar'),
+                        )
+                      else
+                        PopupMenuItem(
+                          value: () => _salirDe(lista),
+                          child: const Text('Salir de la lista'),
+                        ),
                     ],
                   ),
                 ),
               ),
+            const SizedBox(height: 8),
+            Center(child: _botonUnirse(listas)),
           ],
         );
       },
     ),
+  );
+
+  Widget _botonUnirse(List<ListaCompra> listas) => TextButton.icon(
+    onPressed: () => _unirse(listas),
+    icon: const Icon(Icons.group_add_outlined),
+    label: const Text('Unirme a una lista'),
   );
 }

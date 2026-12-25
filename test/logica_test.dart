@@ -4,6 +4,7 @@ import 'package:mercachonda/logica/organizar.dart';
 import 'package:mercachonda/logica/precio.dart';
 import 'package:mercachonda/logica/texto.dart';
 import 'package:mercachonda/modelo/articulo.dart';
+import 'package:mercachonda/modelo/invitacion.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
 import 'package:mercachonda/modelo/producto.dart';
 import 'package:mercachonda/modelo/unidad.dart';
@@ -56,6 +57,16 @@ void main() {
       'Nuevo',
     ]);
     expect(r.cogidos.single.nombre, 'Cogido');
+  });
+
+  test('códigos de invitación', () {
+    final nueva = Invitacion.nueva();
+    expect(Invitacion.leerCodigo(nueva.legible), nueva.codigo);
+    expect(nueva.vigente, isTrue);
+    expect(Invitacion.leerCodigo(' abcd 2345 '), 'ABCD2345');
+    for (final malo in ['', 'ABCD234', 'ABCD23456', 'ABCD-234O', 'ABCD/345']) {
+      expect(Invitacion.leerCodigo(malo), isNull, reason: malo);
+    }
   });
 
   test('leer y escribir precios', () {

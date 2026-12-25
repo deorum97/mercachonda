@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../logica/texto.dart';
 import '../modelo/articulo.dart';
+import '../modelo/invitacion.dart';
 import '../modelo/lista_compra.dart';
 import '../modelo/producto.dart';
 import '../modelo/unidad.dart';
@@ -18,8 +22,12 @@ class RepositorioFirebase implements Repositorio {
 
   /// Firestore admite 500 operaciones por lote.
   static const _maximoPorLote = 450;
+  static const _espera = Duration(seconds: 15);
 
   CollectionReference<_Datos> get _listas => _db.collection('listas');
+
+  CollectionReference<_Datos> get _invitaciones =>
+      _db.collection('invitaciones');
 
   CollectionReference<_Datos> _articulos(String listaId) =>
       _listas.doc(listaId).collection('articulos');
@@ -38,11 +46,26 @@ class RepositorioFirebase implements Repositorio {
       );
 
   @override
-  Stream<ListaCompra?> lista(String listaId) =>
-      _listas.doc(listaId).snapshots().map((d) {
+  Stream<ListaCompra?> lista(String listaId) => _listas
+      .doc(listaId)
+      .snapshots()
+      .map((d) {
         final datos = d.data();
         return datos == null ? null : _leerLista(d.id, datos);
-      });
+      })
+      .transform(
+        StreamTransformer.fromHandlers(
+          handleError: (error, traza, salida) {
+            // Es lo que llega cuando el dueño quita a este usuario.
+            if (error is FirebaseException &&
+                error.code == 'permission-denied') {
+              salida.add(null);
+            } else {
+              salida.addError(error, traza);
+            }
+          },
+        ),
+      );
 
   @override
   Future<void> crearLista(String id, String nombre) => _listas.doc(id).set({
@@ -62,11 +85,130 @@ class RepositorioFirebase implements Repositorio {
   @override
   Future<void> borrarLista(String listaId) async {
     final articulos = await _articulos(listaId).get();
+    final codigo = (await _listas.doc(listaId).get())
+        .data()?['invitacion']?['codigo'];
     // La lista va la última: las reglas la consultan para dejar borrar lo demás.
     await _porLotes([
       for (final d in articulos.docs) d.reference,
+      if (codigo is String) _invitaciones.doc(codigo),
       _listas.doc(listaId),
     ], (lote, ref) => lote.delete(ref));
+  }
+
+  @override
+  Future<void> invitar(ListaCompra lista, String nombre) =>
+      _conConexion(() async {
+        final ref = _listas.doc(lista.id);
+        // Falla enseguida si no hay conexión, sin dejar el cambio en cola.
+        await ref.get(const GetOptions(source: Source.server));
+        final nueva = Invitacion.nueva();
+        final caduca = Timestamp.fromDate(nueva.caduca);
+        final lote = _db.batch();
+        _borrarCodigo(lote, lista);
+        lote
+          ..set(_invitaciones.doc(nueva.codigo), {
+            'listaId': lista.id,
+            'creadoPor': _usuarioId,
+            'caduca': caduca,
+          })
+          ..update(ref, {
+            'invitacion': {'codigo': nueva.codigo, 'caduca': caduca},
+            'nombres.$_usuarioId': nombre,
+            'modificado': FieldValue.serverTimestamp(),
+          });
+        await lote.commit();
+      });
+
+  @override
+  Future<void> anularInvitacion(ListaCompra lista) {
+    final lote = _db.batch();
+    _borrarCodigo(lote, lista);
+    lote.update(_listas.doc(lista.id), {
+      'invitacion': FieldValue.delete(),
+      'modificado': FieldValue.serverTimestamp(),
+    });
+    return lote.commit();
+  }
+
+  @override
+  Future<String> unirse(String codigo, String nombre) => _conConexion(() async {
+    const servidor = GetOptions(source: Source.server);
+    final datos = (await _invitaciones.doc(codigo).get(servidor)).data();
+    if (datos == null) throw FalloCompartir.codigoNoValido;
+    final listaId = datos['listaId'] as String;
+    final ref = _listas.doc(listaId);
+    if (await _soyMiembro(ref)) return listaId;
+    if ((datos['caduca'] as Timestamp).toDate().isBefore(DateTime.now())) {
+      throw FalloCompartir.caducado;
+    }
+    await ref.update({
+      'miembros': FieldValue.arrayUnion([_usuarioId]),
+      'nombres.$_usuarioId': nombre,
+      // Las reglas comprueban que es el código vigente de la lista.
+      'entradas.$_usuarioId': codigo,
+      'modificado': FieldValue.serverTimestamp(),
+    });
+    return listaId;
+  }, rechazado: FalloCompartir.codigoNoValido);
+
+  Future<bool> _soyMiembro(DocumentReference<_Datos> lista) async {
+    try {
+      final datos = await lista.get(const GetOptions(source: Source.server));
+      if (!datos.exists) throw FalloCompartir.codigoNoValido;
+      return (datos.data()!['miembros'] as List).contains(_usuarioId);
+    } on FirebaseException catch (error) {
+      // Quien no es miembro no puede leerla.
+      if (error.code == 'permission-denied') return false;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> salirDeLista(String listaId) =>
+      _listas.doc(listaId).update(_sin(_usuarioId));
+
+  @override
+  Future<void> quitarMiembro(ListaCompra lista, String miembro) {
+    final lote = _db.batch();
+    _borrarCodigo(lote, lista);
+    lote.update(_listas.doc(lista.id), {
+      ..._sin(miembro),
+      'invitacion': FieldValue.delete(),
+    });
+    return lote.commit();
+  }
+
+  static _Datos _sin(String miembro) => {
+    'miembros': FieldValue.arrayRemove([miembro]),
+    'nombres.$miembro': FieldValue.delete(),
+    'entradas.$miembro': FieldValue.delete(),
+    'modificado': FieldValue.serverTimestamp(),
+  };
+
+  void _borrarCodigo(WriteBatch lote, ListaCompra lista) {
+    if (lista.invitacion case final anterior?) {
+      lote.delete(_invitaciones.doc(anterior.codigo));
+    }
+  }
+
+  static Future<T> _conConexion<T>(
+    Future<T> Function() accion, {
+    FalloCompartir rechazado = FalloCompartir.otro,
+  }) async {
+    try {
+      return await accion().timeout(_espera);
+    } on FalloCompartir {
+      rethrow;
+    } on TimeoutException {
+      throw FalloCompartir.sinConexion;
+    } on FirebaseException catch (error) {
+      debugPrint('Fallo al compartir: ${error.code}');
+      throw switch (error.code) {
+        'unavailable' || 'deadline-exceeded' => FalloCompartir.sinConexion,
+        'permission-denied' || 'not-found' => rechazado,
+        _ => FalloCompartir.otro,
+      };
+    }
   }
 
   // Se escribe cada grupo por separado (los ids son UUID, sin puntos) para que
@@ -181,6 +323,12 @@ class RepositorioFirebase implements Repositorio {
     nombre: d['nombre'] as String,
     duenoId: d['duenoId'] as String,
     miembros: List<String>.from(d['miembros'] as List),
+    nombres: Map<String, String>.from(d['nombres'] as Map? ?? const {}),
+    invitacion: switch (d['invitacion']) {
+      {'codigo': final String codigo, 'caduca': final Timestamp caduca} =>
+        Invitacion(codigo: codigo, caduca: caduca.toDate()),
+      _ => null,
+    },
     grupos:
         [
           for (final MapEntry(:key, :value) in (d['grupos'] as Map).entries)

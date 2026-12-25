@@ -26,9 +26,24 @@ service cloud.firestore {
         && precioValido(request.resource.data);
     }
 
+    // Para encontrar la lista a partir de un código. Tener el código no basta:
+    // quien manda es el campo `invitacion` de la lista. No se pueden listar.
+    match /invitaciones/{codigo} {
+      allow get: if identificado();
+      allow create: if identificado()
+        && codigo.matches('^[A-HJKMNP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['listaId', 'creadoPor', 'caduca'])
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.caduca is timestamp
+        && get(/databases/$(database)/documents/listas/$(request.resource.data.listaId)).data.duenoId == request.auth.uid;
+      allow delete: if identificado()
+        && (resource == null || resource.data.creadoPor == request.auth.uid);
+    }
+
     match /listas/{listaId} {
       function listaValida(lista) {
-        return lista.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'grupos', 'creado', 'modificado'])
+        return lista.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'grupos', 'creado', 'modificado',
+            'nombres', 'entradas', 'invitacion'])
           && textoValido(lista.nombre, 60)
           && lista.grupos is map
           && lista.grupos.size() <= 100;
@@ -45,14 +60,67 @@ service cloud.firestore {
         && request.resource.data.miembros == [request.auth.uid]
         && listaValida(request.resource.data);
 
-      // Los miembros no se pueden cambiar hasta que existan las invitaciones.
-      allow update: if identificado()
-        && request.auth.uid in resource.data.miembros
-        && request.resource.data.duenoId == resource.data.duenoId
-        && request.resource.data.miembros == resource.data.miembros
-        && listaValida(request.resource.data);
-
       allow delete: if identificado() && request.auth.uid == resource.data.duenoId;
+
+      allow update: if identificado()
+        && request.resource.data.duenoId == resource.data.duenoId
+        && listaValida(request.resource.data)
+        && (edita() || administra() || entra() || sale());
+
+      function cambia(campos) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+      }
+
+      // En `nombres` y `entradas`, que van por usuario, solo toca lo suyo.
+      function soloLoSuyo(campo) {
+        return request.resource.data.get(campo, {}).diff(resource.data.get(campo, {}))
+          .affectedKeys().hasOnly([request.auth.uid]);
+      }
+
+      function miNombreValido() {
+        return !(request.auth.uid in request.resource.data.get('nombres', {}))
+          || textoValido(request.resource.data.nombres[request.auth.uid], 40);
+      }
+
+      function edita() {
+        return request.auth.uid in resource.data.miembros
+          && cambia(['nombre', 'grupos', 'nombres', 'modificado'])
+          && soloLoSuyo('nombres')
+          && miNombreValido();
+      }
+
+      // El dueño invita y quita a otros, pero no puede meter a nadie.
+      function administra() {
+        return request.auth.uid == resource.data.duenoId
+          && cambia(['nombre', 'grupos', 'nombres', 'entradas', 'invitacion', 'miembros', 'modificado'])
+          && request.auth.uid in request.resource.data.miembros
+          && resource.data.miembros.hasAll(request.resource.data.miembros)
+          && miNombreValido();
+      }
+
+      // Cada uno entra por sí mismo, demostrando que conoce el código vigente.
+      // Se guarda por usuario: si fuera un campo común, valdría el que dejó
+      // escrito la persona anterior.
+      function entra() {
+        return !(request.auth.uid in resource.data.miembros)
+          && cambia(['miembros', 'nombres', 'entradas', 'modificado'])
+          && request.resource.data.miembros == resource.data.miembros.concat([request.auth.uid])
+          && request.resource.data.miembros.size() <= 20
+          && soloLoSuyo('nombres')
+          && soloLoSuyo('entradas')
+          && miNombreValido()
+          && request.resource.data.entradas[request.auth.uid] == resource.data.invitacion.codigo
+          && resource.data.invitacion.caduca > request.time;
+      }
+
+      function sale() {
+        return request.auth.uid in resource.data.miembros
+          && request.auth.uid != resource.data.duenoId
+          && cambia(['miembros', 'nombres', 'entradas', 'modificado'])
+          && request.resource.data.miembros == resource.data.miembros.removeAll([request.auth.uid])
+          && soloLoSuyo('nombres')
+          && soloLoSuyo('entradas');
+      }
 
       match /articulos/{articuloId} {
         function esMiembro() {
