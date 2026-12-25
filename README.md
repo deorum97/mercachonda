@@ -10,13 +10,15 @@ teclado o por voz, y lo vas tachando según lo coges.
 
 Abre el enlace en un móvil Android, descarga `mercachonda.apk` y ábrelo. Android pedirá
 permiso para instalar aplicaciones desde el navegador. Las versiones nuevas se instalan
-encima, sin perder las listas, y desde la 1.1.0 la propia app avisa cuando hay una.
+encima, sin perder las listas, y desde la 1.4.0 la propia app avisa cuando hay una,
+la descarga y abre el instalador.
 Descárgala solo desde aquí.
 
 ### Todas las versiones
 
 | Versión | Qué trajo |
 |---|---|
+| [1.4.0](https://github.com/deorum97/mercachonda/releases/tag/v1.4.0) | La app descarga las versiones nuevas y abre el instalador |
 | [1.3.0](https://github.com/deorum97/mercachonda/releases/tag/v1.3.0) | Novedades en el menú del perfil y tras actualizar; el aviso de versión nueva es más fiable |
 | [1.2.0](https://github.com/deorum97/mercachonda/releases/tag/v1.2.0) | Precios de los productos, total de la lista y de lo cogido |
 | [1.1.0](https://github.com/deorum97/mercachonda/releases/tag/v1.1.0) | Aviso de versión nueva con sus novedades al abrir la app, y búsqueda de actualizaciones desde el menú de la cuenta |
@@ -47,7 +49,7 @@ Primero para Android; iPhone, más adelante.
 | 2. Voz | Dictado en español, interpretación y confirmación antes de añadir | Hecha, falta probarla en un móvil |
 | 3. Login | Correo y contraseña o Google, recuperar la contraseña y cerrar sesión | Hecha, falta probar Google en un móvil |
 | 4. Compartir | Invitaciones, miembros y cambios en tiempo real | Pendiente |
-| 5. Publicación | Icono, firma, borrado de cuenta (lo exige Google Play), pruebas y Google Play | Pendiente |
+| 5. Publicación | Icono, firma, borrado de cuenta (lo exige Google Play), quitar la actualización desde GitHub (no la permite), pruebas y Google Play | Pendiente |
 
 Las listas están ligadas a la cuenta: se recuperan al entrar desde otro móvil o tras
 reinstalar la app. Solo hace falta internet para entrar la primera vez.

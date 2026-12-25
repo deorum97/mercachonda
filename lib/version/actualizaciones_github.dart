@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,15 +14,21 @@ import 'version.dart';
 
 /// Consulta la última Release del repositorio, que debe ser público.
 class ActualizacionesGitHub implements Actualizaciones {
-  ActualizacionesGitHub({http.Client? cliente})
-    : _cliente = cliente ?? http.Client();
+  ActualizacionesGitHub({
+    http.Client? cliente,
+    this._temporal = getTemporaryDirectory,
+  }) : _cliente = cliente ?? http.Client();
 
   static const _repo = 'deorum97/mercachonda';
   static const _claveRechazada = 'version_rechazada';
   static const _claveVista = 'version_vista';
   static const _espera = Duration(seconds: 10);
+  static const _sinDatos = Duration(seconds: 30);
+
+  static const _instalador = MethodChannel('mercachonda/instalador');
 
   final http.Client _cliente;
+  final Future<Directory> Function() _temporal;
 
   @override
   Future<Version> instalada() async {
@@ -45,9 +54,11 @@ class ActualizacionesGitHub implements Actualizaciones {
     if (respuesta.statusCode != 200) {
       throw http.ClientException('GitHub responde ${respuesta.statusCode}');
     }
-    return leerNovedades(utf8.decode(respuesta.bodyBytes))
+    final nuevas = leerNovedades(utf8.decode(respuesta.bodyBytes))
         .where((p) => p.version.compareTo(actual) > 0)
         .toList();
+    if (nuevas.isEmpty) await _limpiar();
+    return nuevas;
   }
 
   @override
@@ -74,6 +85,70 @@ class ActualizacionesGitHub implements Actualizaciones {
   Future<void> _guardar(String clave, Version version) async {
     final datos = await SharedPreferences.getInstance();
     await datos.setString(clave, '$version');
+  }
+
+  @override
+  Stream<Descarga> descargar(Version version) async* {
+    final apk = await _apk(version);
+    if (await apk.exists()) return;
+    await _limpiar();
+    await apk.parent.create(recursive: true);
+
+    final respuesta = await _cliente
+        .send(
+          http.Request(
+            'GET',
+            Uri.https(
+              'github.com',
+              '/$_repo/releases/download/v$version/mercachonda.apk',
+            ),
+          ),
+        )
+        .timeout(_espera);
+    final total = respuesta.contentLength;
+    if (respuesta.statusCode != 200 || total == null) {
+      throw http.ClientException('GitHub responde ${respuesta.statusCode}');
+    }
+    // Solo recibe su nombre definitivo cuando está completo.
+    final parcial = File('${apk.path}.parcial');
+    final salida = await parcial.open(mode: FileMode.write);
+    var recibido = 0;
+    try {
+      await for (final trozo in respuesta.stream.timeout(_sinDatos)) {
+        await salida.writeFrom(trozo);
+        final antes = recibido * 100 ~/ total;
+        recibido += trozo.length;
+        if (recibido * 100 ~/ total != antes) yield Descarga(recibido, total);
+      }
+    } finally {
+      await salida.close();
+    }
+    if (recibido != total) {
+      throw http.ClientException('Descarga incompleta: $recibido de $total');
+    }
+    await parcial.rename(apk.path);
+  }
+
+  @override
+  Future<void> instalar(Version version) async =>
+      _instalador.invokeMethod<void>('instalar', (await _apk(version)).path);
+
+  /// La carpeta debe coincidir con `res/xml/carpeta_actualizacion.xml`.
+  Future<Directory> _carpeta() async =>
+      Directory('${(await _temporal()).path}/actualizacion');
+
+  Future<File> _apk(Version version) async =>
+      File('${(await _carpeta()).path}/mercachonda-$version.apk');
+
+  /// Borra las descargas anteriores, que ocupan más de 50 MB.
+  Future<void> _limpiar() async {
+    try {
+      final carpeta = await _carpeta();
+      if (await carpeta.exists()) await carpeta.delete(recursive: true);
+    } catch (error) {
+      // Limpiar es secundario: no debe impedir buscar ni descargar.
+      debugPrint('No se ha podido limpiar: $error');
+    }
   }
 
   @override

@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.4.0",
+    "novedades": [
+      "Las versiones nuevas se descargan dentro de la app, sin pasar por GitHub.",
+      "Al terminar la descarga se abre el instalador: solo tienes que aceptar."
+    ]
+  },
+  {
     "version": "1.3.0",
     "novedades": [
       "El aviso de versión nueva sale también al volver a la app, no solo al arrancarla.",

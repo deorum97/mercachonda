@@ -353,7 +353,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     });
 
-    testWidgets('enseña las novedades y lleva a la descarga', (t) async {
+    testWidgets('enseña las novedades, descarga e instala', (t) async {
       actualizaciones.nuevas = [
         nueva,
         const Publicada(Version(1, 1, 1), ['Arreglos de voz']),
@@ -363,9 +363,55 @@ void main() {
       expect(find.text('Compartir listas'), findsOneWidget);
       expect(find.text('Arreglos de voz'), findsOneWidget);
       await t.tap(find.text('Actualizar'));
+      await t.pump();
+
+      actualizaciones.descarga.add(const Descarga(27000000, 54000000));
+      await t.pump();
+      await t.pump();
+      expect(find.text('Descargando: 27,0 de 54,0 MB'), findsOneWidget);
+      // Tocar fuera no la corta.
+      await t.tapAt(const Offset(180, 10));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      await actualizaciones.descarga.close();
+      await t.pumpAndSettle();
+      expect(actualizaciones.instaladas, ['1.2.0']);
+      // Por si hubo que dar permiso antes.
+      await t.tap(find.text('Instalar'));
+      await t.pumpAndSettle();
+      expect(actualizaciones.instaladas, ['1.2.0', '1.2.0']);
+      await t.tap(find.text('Cerrar'));
+      await t.pumpAndSettle();
+      expect(actualizaciones.no, isNull);
+    });
+
+    testWidgets('cancelar corta la descarga', (t) async {
+      actualizaciones.nuevas = [nueva];
+      await abrir(t);
+      await t.tap(find.text('Actualizar'));
+      await t.pump();
+      expect(actualizaciones.descarga.hasListener, isTrue);
+      await t.tap(find.text('Cancelar'));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(actualizaciones.descarga.hasListener, isFalse);
+      expect(actualizaciones.instaladas, isEmpty);
+      expect(actualizaciones.no, isNull);
+    });
+
+    testWidgets('si falla la descarga queda GitHub', (t) async {
+      actualizaciones.nuevas = [nueva];
+      await abrir(t);
+      await t.tap(find.text('Actualizar'));
+      await t.pump();
+      actualizaciones.descarga.addError(Exception('corte'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('No se ha podido actualizar'), findsOneWidget);
+      expect(actualizaciones.instaladas, isEmpty);
+      await t.tap(find.text('Abrir GitHub'));
       await t.pumpAndSettle();
       expect(actualizaciones.descargas, 1);
-      expect(actualizaciones.no, isNull);
     });
 
     testWidgets('"Ahora no" calla esa versión, no la siguiente', (t) async {
@@ -588,6 +634,14 @@ class _ActualizacionesFalsas implements Actualizaciones {
   Version? no;
   Version? ultimaVista = const Version(1, 1, 0);
   int descargas = 0;
+  final descarga = StreamController<Descarga>();
+  final instaladas = <String>[];
+
+  @override
+  Stream<Descarga> descargar(Version version) => descarga.stream;
+
+  @override
+  Future<void> instalar(Version version) async => instaladas.add('$version');
 
   @override
   Future<Version> instalada() async => const Version(1, 1, 0);

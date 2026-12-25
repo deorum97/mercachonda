@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../version/actualizaciones.dart';
 import '../version/version.dart';
+import 'dialogo_actualizar.dart';
 
 /// Al abrir la app o volver a ella, avisa si hay una versión nueva que no se
 /// haya rechazado. Si se acaba de actualizar, cuenta qué ha cambiado.
@@ -140,57 +141,16 @@ Future<void> _ensenar(
   Actualizaciones actualizaciones,
   List<Publicada> pendientes,
 ) async {
-  final mensajes = ScaffoldMessenger.of(context);
-  final actualizar = await showDialog<bool>(
+  final respuesta = await showDialog<bool>(
     context: context,
-    builder: (_) => _Novedades(pendientes),
+    builder: (_) => DialogoActualizar(
+      actualizaciones: actualizaciones,
+      pendientes: pendientes,
+    ),
   );
-  if (actualizar ?? false) {
-    if (!await actualizaciones.abrirDescarga()) {
-      mensajes.showSnackBar(
-        const SnackBar(content: Text('No se ha podido abrir GitHub.')),
-      );
-    }
-  } else if (actualizar == false) {
-    // Cerrar tocando fuera no cuenta como decir que no.
+  // Cerrar de otra forma no cuenta como decir que no.
+  if (respuesta == false) {
     await actualizaciones.rechazar(pendientes.first.version);
-  }
-}
-
-class _Novedades extends StatelessWidget {
-  const _Novedades(this.pendientes);
-
-  final List<Publicada> pendientes;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return AlertDialog(
-      title: Text('Nueva versión ${pendientes.first.version}'),
-      scrollable: true,
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListaNovedades(pendientes),
-          const SizedBox(height: 8),
-          Text(
-            'Se descarga desde GitHub y se instala encima, sin perder tus '
-            'listas.',
-            style: tema.textTheme.bodySmall,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Ahora no'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Actualizar'),
-        ),
-      ],
-    );
   }
 }
 
