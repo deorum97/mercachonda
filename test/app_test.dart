@@ -12,6 +12,8 @@ import 'package:mercachonda/modelo/articulo.dart';
 import 'package:mercachonda/modelo/lista_compra.dart';
 import 'package:mercachonda/modelo/producto.dart';
 import 'package:mercachonda/modelo/unidad.dart';
+import 'package:mercachonda/version/actualizaciones.dart';
+import 'package:mercachonda/version/version.dart';
 import 'package:mercachonda/voz/dictado.dart';
 
 void main() {
@@ -22,10 +24,12 @@ void main() {
 
   late _DictadoFalso dictado;
   late _SesionFalsa sesion;
+  late _ActualizacionesFalsas actualizaciones;
 
   setUp(() {
     repo = RepositorioFirebase(FakeFirebaseFirestore(), 'ana');
     dictado = _DictadoFalso();
+    actualizaciones = _ActualizacionesFalsas();
     sesion = _SesionFalsa(repo)..actual = _ana;
   });
 
@@ -35,7 +39,11 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(
-      MercachondaApp(conectar: () async => sesion, dictado: dictado),
+      MercachondaApp(
+        conectar: () async => sesion,
+        dictado: dictado,
+        actualizaciones: actualizaciones,
+      ),
     );
     await t.pumpAndSettle();
   }
@@ -190,6 +198,7 @@ void main() {
       MercachondaApp(
         conectar: () async => ++intentos == 1 ? throw Exception() : sesion,
         dictado: dictado,
+        actualizaciones: actualizaciones,
       ),
     );
     await t.pumpAndSettle();
@@ -203,6 +212,7 @@ void main() {
       MercachondaApp(
         conectar: () async => throw FirebaseSinConfigurar(),
         dictado: dictado,
+        actualizaciones: actualizaciones,
       ),
     );
     await t.pumpAndSettle();
@@ -290,6 +300,70 @@ void main() {
       sesion.cambiar(null);
       await t.pumpAndSettle();
       expect(find.text('Entrar'), findsOneWidget);
+    });
+  });
+
+  group('versión nueva', () {
+    const nueva = Publicada(Version(1, 2, 0), ['Compartir listas']);
+
+    testWidgets('al día o sin conexión no molesta', (t) async {
+      await abrir(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      actualizaciones.nuevas = null;
+      await t.pumpWidget(const SizedBox());
+      await abrir(t);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('enseña las novedades y lleva a la descarga', (t) async {
+      actualizaciones.nuevas = [
+        nueva,
+        const Publicada(Version(1, 1, 1), ['Arreglos de voz']),
+      ];
+      await abrir(t);
+      expect(find.text('Nueva versión 1.2.0'), findsOneWidget);
+      expect(find.text('Compartir listas'), findsOneWidget);
+      expect(find.text('Arreglos de voz'), findsOneWidget);
+      await t.tap(find.text('Actualizar'));
+      await t.pumpAndSettle();
+      expect(actualizaciones.descargas, 1);
+      expect(actualizaciones.no, isNull);
+    });
+
+    testWidgets('"Ahora no" calla esa versión, no la siguiente', (t) async {
+      actualizaciones.nuevas = [nueva];
+      await abrir(t);
+      await t.tap(find.text('Ahora no'));
+      await t.pumpAndSettle();
+      expect(find.text('Mis listas'), findsOneWidget);
+      expect(actualizaciones.descargas, 0);
+
+      await t.pumpWidget(const SizedBox());
+      await abrir(t);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      // Desde el menú se puede cambiar de idea.
+      await t.tap(find.byTooltip('Cuenta'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Buscar actualizaciones'));
+      await t.pumpAndSettle();
+      expect(find.text('Nueva versión 1.2.0'), findsOneWidget);
+
+      actualizaciones.nuevas = [
+        const Publicada(Version(1, 3, 0), ['Otra cosa']),
+      ];
+      await t.pumpWidget(const SizedBox());
+      await abrir(t);
+      expect(find.text('Nueva versión 1.3.0'), findsOneWidget);
+    });
+
+    testWidgets('buscar desde el menú estando al día', (t) async {
+      await abrir(t);
+      await t.tap(find.byTooltip('Cuenta'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Buscar actualizaciones'));
+      await t.pumpAndSettle();
+      expect(find.text('Tienes la última versión (1.1.0).'), findsOneWidget);
     });
   });
 
@@ -425,6 +499,32 @@ class _SesionFalsa implements Sesion {
 
   @override
   Repositorio repositorio(Usuario usuario) => _repo;
+}
+
+class _ActualizacionesFalsas implements Actualizaciones {
+  /// `null` simula que no hay conexión.
+  List<Publicada>? nuevas = [];
+  Version? no;
+  int descargas = 0;
+
+  @override
+  Future<Version> instalada() async => const Version(1, 1, 0);
+
+  @override
+  Future<List<Publicada>> pendientes() async =>
+      nuevas ?? (throw Exception('sin conexión'));
+
+  @override
+  Future<Version?> rechazada() async => no;
+
+  @override
+  Future<void> rechazar(Version version) async => no = version;
+
+  @override
+  Future<bool> abrirDescarga() async {
+    descargas++;
+    return true;
+  }
 }
 
 class _DictadoFalso implements Dictado {

@@ -5,12 +5,24 @@ teclado o por voz, y lo vas tachando según lo coges.
 
 ## Descargar
 
-**[Última versión para Android](https://github.com/deorum97/mercachonda/releases/latest)**:
-abre el enlace en el móvil, descarga `mercachonda.apk` y ábrelo. Android pedirá
-permiso para instalar aplicaciones desde el navegador. El repositorio es privado, así
-que hay que haber entrado en GitHub.
+**[⬇ Descargar la última versión](https://github.com/deorum97/mercachonda/releases/latest/download/mercachonda.apk)**
+· [ver qué trae](https://github.com/deorum97/mercachonda/releases/latest)
 
-Las versiones nuevas se instalan encima, sin perder las listas.
+Abre el enlace en un móvil Android, descarga `mercachonda.apk` y ábrelo. Android pedirá
+permiso para instalar aplicaciones desde el navegador. Las versiones nuevas se instalan
+encima, sin perder las listas, y desde la 1.1.0 la propia app avisa cuando hay una.
+Descárgala solo desde aquí.
+
+### Todas las versiones
+
+| Versión | Qué trajo |
+|---|---|
+| [1.1.0](https://github.com/deorum97/mercachonda/releases/tag/v1.1.0) | Aviso de versión nueva con sus novedades al abrir la app, y búsqueda de actualizaciones desde el menú de la cuenta |
+| [1.0.0 (4)](https://github.com/deorum97/mercachonda/releases/tag/apk-4) | Entrar con correo y contraseña o con Google, recuperar la contraseña y cerrar sesión. Primera que guarda listas |
+| [1.0.0 (1)](https://github.com/deorum97/mercachonda/releases/tag/apk-1) | Listas, grupos, cantidades y tachar; añadir productos por voz. Sin conectar a Firebase: solo muestra un aviso |
+
+Para volver a una versión anterior hay que desinstalar antes la actual. Las listas no se
+pierden, porque están en la cuenta.
 
 ## Qué se quiere
 
@@ -73,7 +85,9 @@ lib/
   logica/      Agrupar, comparar nombres, cantidades, interpretar frases (sin Flutter ni Firebase)
   datos/       Repositorio y Sesion (interfaces) y su implementación con Firebase
   voz/         Dictado (interfaz) y su implementación con el móvil
+  version/     Avisos de versión nueva, a partir de las Releases de GitHub
   pantallas/   Interfaz
+novedades/     Qué trae cada versión
 test/          Tests de lógica, datos y pantallas
 test_reglas/   Tests de las reglas de seguridad de Firestore
 firestore.rules
@@ -103,7 +117,7 @@ flutter test
 cd test_reglas && npm ci && npm test   # reglas de seguridad
 ```
 
-### Probar sin proyecto de Firebase
+### Probar sin tocar los datos reales
 
 ```sh
 # Terminal 1, tras "npm ci" en test_reglas
@@ -117,31 +131,22 @@ En un móvil real, conectado a la misma wifi, añade
 `--dart-define=HOST_EMULADOR=<IP del ordenador>`. Este modo solo sirve en versiones
 de desarrollo, porque la conexión no va cifrada.
 
-### Usar un proyecto de Firebase real
+### Firebase
 
-1. Crea un proyecto en la [consola de Firebase](https://console.firebase.google.com)
-   con el plan **Spark**.
-2. **Firestore Database** → crear base de datos en modo de producción. Elige una región
-   cercana, como `europe-southwest1` (Madrid): **no se puede cambiar después**.
-3. **Authentication** → método de acceso → activa **Correo electrónico/contraseña** y **Google**.
-4. Añade una app de Android con el identificador `com.deorum97.mercachonda` y la huella
-   SHA-1 de la firma, sin la que Google no deja entrar
-   (`keytool -list -v -keystore android/app/desarrollo.jks -storepass android`). Descarga
-   `google-services.json` y súbelo a `android/app/`. No es una contraseña: va dentro de
-   cualquier app de Android, y lo que protege los datos son las reglas.
-5. Publica las reglas: pega `firestore.rules` en Firestore → Reglas, o ejecuta
-   `firebase login` y `firebase deploy --only firestore:rules --project <id>`.
-   Sin este paso la app no puede leer ni guardar nada.
-6. Al subir el archivo, GitHub genera un APK ya conectado a Firebase. Para hacerlo a mano:
+El proyecto ya está configurado en `android/app/google-services.json`; ese archivo no es
+secreto, porque los datos los protegen las reglas. Al cambiar `firestore.rules` hay que
+publicarlas en la [consola](https://console.firebase.google.com/project/mercachonda-601d5/firestore/rules).
 
-   ```sh
-   flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
-   ```
+### Publicar una versión
 
-### APK automático
+1. Sube el número en `version:` de `pubspec.yaml`.
+2. Escribe las novedades en `novedades/<versión>.md`, una por línea con `- `. Es lo que
+   enseña la app.
+3. Añade la versión a la tabla de arriba.
 
-Cada cambio en la rama principal pasa por `.github/workflows/apk.yml`: comprueba el
-código, pasa los tests y publica el APK en Releases.
+Al llegar a la rama principal, `.github/workflows/apk.yml` pasa los tests y publica el APK.
+Si la versión ya estaba publicada, solo pasa los tests.
 
-Se firma con `android/app/desarrollo.jks`, una clave fija **solo para pruebas** que permite
-actualizar sin desinstalar. Para Google Play habrá que crear otra y no subirla nunca (fase 5).
+El APK se firma con `android/app/desarrollo.jks`, una clave fija **solo para pruebas** que
+permite actualizar sin desinstalar. Es pública, así que no garantiza quién hizo un APK.
+Para Google Play habrá que crear otra y no subirla nunca (fase 5).

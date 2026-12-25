@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'datos/sesion.dart';
 import 'pantallas/arranque.dart';
+import 'pantallas/aviso_version.dart';
+import 'version/actualizaciones.dart';
 import 'voz/dictado.dart';
 
 class MercachondaApp extends StatelessWidget {
@@ -9,10 +11,12 @@ class MercachondaApp extends StatelessWidget {
     super.key,
     required this.conectar,
     required this.dictado,
+    required this.actualizaciones,
   });
 
   final Future<Sesion> Function() conectar;
   final Dictado dictado;
+  final Actualizaciones actualizaciones;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -23,7 +27,14 @@ class MercachondaApp extends StatelessWidget {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: _tema(Brightness.light),
     darkTheme: _tema(Brightness.dark),
-    home: Arranque(conectar: conectar, dictado: dictado),
+    home: AvisoVersion(
+      actualizaciones: actualizaciones,
+      child: Arranque(
+        conectar: conectar,
+        dictado: dictado,
+        actualizaciones: actualizaciones,
+      ),
+    ),
   );
 
   static ThemeData _tema(Brightness brillo) => ThemeData(

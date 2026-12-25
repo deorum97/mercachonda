@@ -4,7 +4,9 @@ import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
 import '../logica/texto.dart';
 import '../modelo/lista_compra.dart';
+import '../version/actualizaciones.dart';
 import '../voz/dictado.dart';
+import 'aviso_version.dart';
 import 'comun.dart';
 import 'lista_pantalla.dart';
 
@@ -15,11 +17,13 @@ class ListasPantalla extends StatefulWidget {
     required this.sesion,
     required this.usuario,
     required this.dictado,
+    required this.actualizaciones,
   });
 
   final Sesion sesion;
   final Usuario usuario;
   final Dictado dictado;
+  final Actualizaciones actualizaciones;
 
   @override
   State<ListasPantalla> createState() => _ListasPantallaState();
@@ -106,6 +110,11 @@ class _ListasPantallaState extends State<ListasPantalla> {
               child: Text(
                 widget.usuario.correo ?? widget.usuario.nombre ?? 'Tu cuenta',
               ),
+            ),
+            PopupMenuItem(
+              value: () =>
+                  buscarActualizaciones(context, widget.actualizaciones),
+              child: const Text('Buscar actualizaciones'),
             ),
             PopupMenuItem(value: _salir, child: const Text('Cerrar sesión')),
           ],

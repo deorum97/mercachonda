@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/conexion_firebase.dart';
 import '../datos/sesion.dart';
+import '../version/actualizaciones.dart';
 import '../voz/dictado.dart';
 import 'comun.dart';
 import 'entrar_pantalla.dart';
@@ -11,10 +12,16 @@ import 'listas_pantalla.dart';
 
 /// Arranca los datos y enseña el acceso o las listas, según haya sesión.
 class Arranque extends StatefulWidget {
-  const Arranque({super.key, required this.conectar, required this.dictado});
+  const Arranque({
+    super.key,
+    required this.conectar,
+    required this.dictado,
+    required this.actualizaciones,
+  });
 
   final Future<Sesion> Function() conectar;
   final Dictado dictado;
+  final Actualizaciones actualizaciones;
 
   @override
   State<Arranque> createState() => _ArranqueState();
@@ -104,6 +111,7 @@ class _ArranqueState extends State<Arranque> {
         sesion: sesion,
         usuario: usuario,
         dictado: widget.dictado,
+        actualizaciones: widget.actualizaciones,
       ),
     };
   }

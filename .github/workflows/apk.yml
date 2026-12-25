@@ -1,9 +1,10 @@
 name: APK
 
-# Comprueba la app y publica el APK en la página de Releases.
+# Comprueba la app y, si la versión de pubspec.yaml aún no está publicada, publica
+# su APK en la página de Releases con las novedades de novedades/<versión>.md.
 on:
   push:
-    paths-ignore: ['**.md', 'test_reglas/**', 'firestore.rules', 'firebase.json']
+    paths-ignore: ['README.md', 'test_reglas/**', 'firestore.rules', 'firebase.json']
   workflow_dispatch:
 
 permissions:
@@ -37,19 +38,32 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-      # El número de versión debe crecer para que Android acepte la actualización.
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
-
-      - name: Publicar
+      - name: Ver si hay que publicar
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMERO: ${{ github.run_number }}
+        run: |
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          publicadas=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<< "$publicadas"; then
+            echo "La versión $version ya está publicada."
+          else
+            echo "publicar=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      # El número de compilación debe crecer para que Android acepte la actualización.
+      - name: Compilar
+        if: steps.version.outputs.publicar == 'si'
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Publicar
+        if: steps.version.outputs.publicar == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           mv build/app/outputs/flutter-apk/app-release.apk mercachonda.apk
-          echo "Descarga **mercachonda.apk** desde el móvil y ábrelo para instalarlo o actualizar." > notas.md
-          if [ ! -f android/app/google-services.json ]; then
-            printf '\n⚠️ Esta versión no tiene los datos de Firebase: se instala, pero no guarda listas. Falta subir `google-services.json` a `android/app/` (pasos en el README).\n' >> notas.md
-          fi
-          gh release create "apk-$NUMERO" mercachonda.apk \
-            --target "$GITHUB_SHA" --title "Mercachonda (versión $NUMERO)" \
-            --notes-file notas.md --latest
+          gh release create "v$VERSION" mercachonda.apk \
+            --target "$GITHUB_SHA" --title "Mercachonda $VERSION" \
+            --notes-file "novedades/$VERSION.md" --latest
