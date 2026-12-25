@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "983881029912",
+    "project_id": "mercachonda-601d5",
+    "storage_bucket": "mercachonda-601d5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983881029912:android:3b578c646ba7d26bdfa66d",
+        "android_client_info": {
+          "package_name": "com.deorum97.mercachonda"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "983881029912-ecpjp1h4ea9ta4k6j29im8uvqu9hcss9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvBAh5K6uip_WNQ896qGOIkU79L1_j-NA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "983881029912-ecpjp1h4ea9ta4k6j29im8uvqu9hcss9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
