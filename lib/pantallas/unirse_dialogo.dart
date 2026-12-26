@@ -6,12 +6,13 @@ import '../modelo/invitacion.dart';
 import '../modelo/lista_compra.dart';
 import 'compartir_pantalla.dart';
 
-/// Pide el código de invitación. Se cierra con el id de la lista al entrar.
+/// Pide el código de invitación. Se cierra con la lista y el nombre al entrar.
 class UnirseDialogo extends StatefulWidget {
   const UnirseDialogo({
     super.key,
     required this.repo,
     required this.nombre,
+    required this.preguntarNombre,
     this.codigo,
   });
 
@@ -20,8 +21,9 @@ class UnirseDialogo extends StatefulWidget {
   /// Si se llega con un enlace, que ya lo trae.
   final String? codigo;
 
-  /// Nombre propuesto.
+  /// El del perfil. Si hay que preguntarlo, es la propuesta.
   final String nombre;
+  final bool preguntarNombre;
 
   @override
   State<UnirseDialogo> createState() => _UnirseDialogoState();
@@ -57,7 +59,9 @@ class _UnirseDialogoState extends State<UnirseDialogo> {
     });
     try {
       final listaId = await widget.repo.unirse(codigo, nombre);
-      if (mounted) Navigator.pop(context, listaId);
+      if (mounted) {
+        Navigator.pop(context, (listaId: listaId, nombre: nombre));
+      }
     } on FalloCompartir catch (fallo) {
       if (!mounted) return;
       setState(() {
@@ -92,22 +96,27 @@ class _UnirseDialogoState extends State<UnirseDialogo> {
           ),
           const SizedBox(height: 12),
         ],
-        TextField(
-          key: const ValueKey('nombre'),
-          controller: _nombre,
-          enabled: !_ocupado,
-          maxLength: ListaCompra.maximoNombreMiembro,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Tu nombre, para los demás',
-          ),
-          onSubmitted: (_) => _entrar(),
-        ),
-        if (_error case final error?)
+        if (widget.preguntarNombre)
+          TextField(
+            key: const ValueKey('nombre'),
+            controller: _nombre,
+            enabled: !_ocupado,
+            maxLength: ListaCompra.maximoNombreMiembro,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Tu nombre, para los demás',
+            ),
+            onSubmitted: (_) => _entrar(),
+          )
+        else
+          Text('Te verán como "${widget.nombre}".'),
+        if (_error case final error?) ...[
+          const SizedBox(height: 8),
           Text(
             error,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
+        ],
       ],
     ),
     actions: [

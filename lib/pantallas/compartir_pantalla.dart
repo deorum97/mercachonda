@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../datos/nombre_propio.dart';
 import '../datos/repositorio.dart';
-import '../datos/sesion.dart';
 import '../modelo/invitacion.dart';
 import '../modelo/lista_compra.dart';
 import 'comun.dart';
@@ -13,12 +13,12 @@ class CompartirPantalla extends StatefulWidget {
   const CompartirPantalla({
     super.key,
     required this.repo,
-    required this.usuario,
+    required this.nombre,
     required this.listaId,
   });
 
   final Repositorio repo;
-  final Usuario usuario;
+  final NombrePropio nombre;
   final String listaId;
 
   @override
@@ -32,23 +32,27 @@ class _CompartirPantallaState extends State<CompartirPantalla> {
   /// en el `Stream` antes de que el servidor lo acepte.
   var _creando = false;
 
-  String get _yo => widget.usuario.id;
+  String get _yo => widget.nombre.usuario.id;
 
   Future<void> _invitar(ListaCompra lista) async {
-    final nombre =
-        lista.nombres[_yo] ??
-        await pedirNombre(
-          context,
-          titulo: '¿Cómo te verán los demás?',
-          ejemplo: 'Tu nombre',
-          inicial: widget.usuario.nombre ?? '',
-          maximo: ListaCompra.maximoNombreMiembro,
-        );
-    if (nombre == null || !mounted) return;
     final mensajes = ScaffoldMessenger.of(context);
+    final actual = await widget.nombre.leer();
+    if (!mounted) return;
+    var nombre = actual.nombre;
+    if (!actual.decidido) {
+      nombre = await pedirNombre(
+        context,
+        titulo: '¿Cómo te verán los demás?',
+        ejemplo: 'Tu nombre',
+        inicial: nombre ?? '',
+        maximo: ListaCompra.maximoNombreMiembro,
+      );
+    }
+    if (nombre == null || !mounted) return;
     setState(() => _creando = true);
     try {
       await widget.repo.invitar(lista, nombre);
+      if (!actual.decidido) await widget.nombre.decidir(nombre);
     } on FalloCompartir catch (fallo) {
       mensajes.showSnackBar(SnackBar(content: Text(textoDeFallo(fallo))));
     } finally {

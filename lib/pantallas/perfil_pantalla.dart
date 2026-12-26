@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ajustes.dart';
+import '../datos/nombre_propio.dart';
 import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
 import '../modelo/lista_compra.dart';
@@ -15,6 +16,7 @@ class PerfilPantalla extends StatefulWidget {
     super.key,
     required this.sesion,
     required this.usuario,
+    required this.nombre,
     required this.repo,
     required this.ajustes,
     required this.actualizaciones,
@@ -22,6 +24,7 @@ class PerfilPantalla extends StatefulWidget {
 
   final Sesion sesion;
   final Usuario usuario;
+  final NombrePropio nombre;
   final Repositorio repo;
   final Ajustes ajustes;
   final Actualizaciones actualizaciones;
@@ -50,7 +53,7 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
     final mensajes = ScaffoldMessenger.of(context);
     setState(() => _guardando = true);
     try {
-      await widget.sesion.cambiarNombre(nombre);
+      await widget.nombre.cambiar(nombre);
       if (!mounted) return;
       _nuevo = nombre;
       guardar(context, widget.repo.cambiarNombre(nombre));

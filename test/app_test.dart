@@ -375,6 +375,61 @@ void main() {
     }
   });
 
+  testWidgets('el nombre se pregunta solo la primera vez', (t) async {
+    sesion.actual = const Usuario(id: 'ana', nombre: 'Ana García');
+    await t.runAsync(() async {
+      await repo.crearLista('l1', 'Casa');
+      await repo.crearLista('l2', 'Playa');
+    });
+    await abrir(t);
+    Future<void> crearCodigo(String lista) async {
+      await t.tap(find.byTooltip('Opciones de $lista'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Compartir'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Crear código'));
+      await t.pumpAndSettle();
+    }
+
+    await crearCodigo('Casa');
+    expect(find.widgetWithText(TextField, 'Ana García'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Anita');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(find.text('Anita (tú)'), findsOneWidget);
+    expect(sesion.actual?.nombre, 'Anita');
+
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await crearCodigo('Playa');
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Anita (tú)'), findsOneWidget);
+  });
+
+  testWidgets('si se eligió en el perfil, al compartir no se pregunta', (
+    t,
+  ) async {
+    await repo.crearLista('l1', 'Casa');
+    await abrir(t);
+    await t.tap(find.byTooltip('Perfil'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Cambiar nombre'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Ana');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    // También al volver a abrir la app.
+    await t.pumpWidget(const SizedBox());
+    await abrir(t);
+    await t.tap(find.text('Casa'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Compartir'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Crear código'));
+    await t.pumpAndSettle();
+    expect(find.text('Ana (tú)'), findsOneWidget);
+  });
+
   group('enlace de invitación', () {
     late String codigo;
     setUp(() async {
@@ -398,7 +453,8 @@ void main() {
       // Con la app abierta en una lista, y sin volver a escribir el nombre.
       invitaciones.add(codigo);
       await t.pumpAndSettle();
-      expect(find.widgetWithText(TextField, 'Ana'), findsOneWidget);
+      expect(find.text('Te verán como "Ana".'), findsOneWidget);
+      expect(sesion.actual?.nombre, 'Ana');
       await t.tap(find.text('Entrar'));
       await t.pumpAndSettle();
       expect(find.text('La lista está vacía'), findsOneWidget);

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../ajustes.dart';
+import '../datos/nombre_propio.dart';
 import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
 import '../logica/texto.dart';
@@ -42,6 +45,12 @@ class ListasPantalla extends StatefulWidget {
 class _ListasPantallaState extends State<ListasPantalla> {
   late final Repositorio _repo = widget.sesion.repositorio(widget.usuario);
   late final _listas = _repo.listas();
+  late final _nombre = NombrePropio(
+    sesion: widget.sesion,
+    usuario: widget.usuario,
+    repo: _repo,
+    ajustes: widget.ajustes,
+  );
 
   String get _yo => widget.usuario.id;
 
@@ -63,13 +72,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
     final codigo = widget.invitacion.value;
     if (codigo == null || !mounted) return;
     widget.invitacion.value = null;
-    // Solo para proponer el nombre: no merece la pena esperar más.
-    final listas = await _repo
-        .listas()
-        .first
-        .timeout(const Duration(seconds: 2))
-        .catchError((Object _) => const <ListaCompra>[]);
-    if (mounted) await _unirse(listas, codigo);
+    await _unirse(codigo);
   }
 
   void _abrir(String id) => Navigator.push(
@@ -77,7 +80,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
     MaterialPageRoute<void>(
       builder: (_) => ListaPantalla(
         repo: _repo,
-        usuario: widget.usuario,
+        nombre: _nombre,
         dictado: widget.dictado,
         listaId: id,
       ),
@@ -96,27 +99,28 @@ class _ListasPantallaState extends State<ListasPantalla> {
     _abrir(id);
   }
 
-  Future<void> _unirse(List<ListaCompra> listas, [String? codigo]) async {
-    final id = await showDialog<String>(
+  Future<void> _unirse([String? codigo]) async {
+    final actual = await _nombre.leer();
+    if (!mounted) return;
+    final entrada = await showDialog<({String listaId, String nombre})>(
       context: context,
       builder: (_) => UnirseDialogo(
         repo: _repo,
         codigo: codigo,
-        // El que ya se usa en otra lista o, si no, el de Google.
-        nombre: nombreEnListas(listas, _yo) ?? widget.usuario.nombre ?? '',
+        nombre: actual.nombre ?? '',
+        preguntarNombre: !actual.decidido,
       ),
     );
-    if (id != null && mounted) _abrir(id);
+    if (entrada == null) return;
+    if (!actual.decidido) unawaited(_nombre.decidir(entrada.nombre));
+    if (mounted) _abrir(entrada.listaId);
   }
 
   void _compartir(ListaCompra lista) => Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) => CompartirPantalla(
-        repo: _repo,
-        usuario: widget.usuario,
-        listaId: lista.id,
-      ),
+      builder: (_) =>
+          CompartirPantalla(repo: _repo, nombre: _nombre, listaId: lista.id),
     ),
   );
 
@@ -156,6 +160,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
       builder: (_) => PerfilPantalla(
         sesion: widget.sesion,
         usuario: widget.usuario,
+        nombre: _nombre,
         repo: _repo,
         ajustes: widget.ajustes,
         actualizaciones: widget.actualizaciones,
@@ -191,7 +196,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
             icono: Icons.shopping_basket_outlined,
             titulo: 'Aún no tienes listas',
             texto: 'Crea la primera con el botón "Nueva lista".',
-            accion: _botonUnirse(listas),
+            accion: _botonUnirse(),
           );
         }
         return ListView(
@@ -239,15 +244,15 @@ class _ListasPantallaState extends State<ListasPantalla> {
                 ),
               ),
             const SizedBox(height: 8),
-            Center(child: _botonUnirse(listas)),
+            Center(child: _botonUnirse()),
           ],
         );
       },
     ),
   );
 
-  Widget _botonUnirse(List<ListaCompra> listas) => TextButton.icon(
-    onPressed: () => _unirse(listas),
+  Widget _botonUnirse() => TextButton.icon(
+    onPressed: _unirse,
     icon: const Icon(Icons.group_add_outlined),
     label: const Text('Unirme a una lista'),
   );

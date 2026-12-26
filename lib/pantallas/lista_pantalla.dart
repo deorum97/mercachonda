@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/nombre_propio.dart';
 import '../datos/repositorio.dart';
-import '../datos/sesion.dart';
 import '../logica/cantidad.dart';
 import '../logica/organizar.dart';
 import '../logica/precio.dart';
@@ -24,13 +24,13 @@ class ListaPantalla extends StatefulWidget {
   const ListaPantalla({
     super.key,
     required this.repo,
-    required this.usuario,
+    required this.nombre,
     required this.dictado,
     required this.listaId,
   });
 
   final Repositorio repo;
-  final Usuario usuario;
+  final NombrePropio nombre;
   final Dictado dictado;
   final String listaId;
 
@@ -180,7 +180,7 @@ class _ListaPantallaState extends State<ListaPantalla> {
     MaterialPageRoute<void>(
       builder: (_) => CompartirPantalla(
         repo: _repo,
-        usuario: widget.usuario,
+        nombre: widget.nombre,
         listaId: _listaId,
       ),
     ),

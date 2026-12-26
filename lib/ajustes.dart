@@ -29,4 +29,26 @@ class Ajustes extends ValueNotifier<ThemeMode> {
       debugPrint('No se ha podido guardar el modo: $error');
     }
   }
+
+  static String _claveNombre(String usuarioId) => 'nombre_decidido_$usuarioId';
+
+  /// Si ya ha elegido en este móvil cómo quiere que le vean.
+  Future<bool> nombreDecidido(String usuarioId) async {
+    try {
+      final datos = await SharedPreferences.getInstance();
+      return datos.getBool(_claveNombre(usuarioId)) ?? false;
+    } catch (error) {
+      debugPrint('No se han podido leer los ajustes: $error');
+      return false;
+    }
+  }
+
+  Future<void> decidirNombre(String usuarioId) async {
+    try {
+      final datos = await SharedPreferences.getInstance();
+      await datos.setBool(_claveNombre(usuarioId), true);
+    } catch (error) {
+      debugPrint('No se ha podido guardar el ajuste: $error');
+    }
+  }
 }

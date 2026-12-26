@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.7.1",
+    "novedades": [
+      "Al compartir o entrar en una lista se usa el nombre de tu perfil: solo te lo pregunta la primera vez."
+    ]
+  },
+  {
     "version": "1.7.0",
     "novedades": [
       "Al compartir una lista se envía un enlace: quien lo toque puede abrirla directamente en la app.",
