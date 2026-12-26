@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,9 +8,16 @@ import '../datos/sesion.dart';
 ///
 /// No navega al terminar: quien la muestra escucha los cambios de sesión.
 class EntrarPantalla extends StatefulWidget {
-  const EntrarPantalla({super.key, required this.sesion});
+  const EntrarPantalla({
+    super.key,
+    required this.sesion,
+    required this.invitacion,
+  });
 
   final Sesion sesion;
+
+  /// Código de una invitación que espera a que se entre.
+  final ValueListenable<String?> invitacion;
 
   @override
   State<EntrarPantalla> createState() => _EntrarPantallaState();
@@ -128,7 +136,19 @@ class _EntrarPantallaState extends State<EntrarPantalla> {
                         style: tema.textTheme.headlineMedium,
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 32),
+                      ValueListenableBuilder(
+                        valueListenable: widget.invitacion,
+                        builder: (context, codigo, _) => codigo == null
+                            ? const SizedBox(height: 32)
+                            : const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Text(
+                                  'Te invitan a una lista. Entra o crea una '
+                                  'cuenta para verla.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                      ),
                       TextFormField(
                         key: const ValueKey('correo'),
                         controller: _correo,

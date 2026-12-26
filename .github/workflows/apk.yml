@@ -4,7 +4,7 @@ name: APK
 # su APK en la página de Releases con sus novedades de novedades.json.
 on:
   push:
-    paths-ignore: ['README.md', 'test_reglas/**', 'firestore.rules', 'firebase.json']
+    paths-ignore: ['README.md', 'docs/**', 'test_reglas/**', 'firestore.rules', 'firebase.json']
   workflow_dispatch:
 
 permissions:

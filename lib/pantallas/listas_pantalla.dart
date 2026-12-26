@@ -23,6 +23,7 @@ class ListasPantalla extends StatefulWidget {
     required this.dictado,
     required this.actualizaciones,
     required this.ajustes,
+    required this.invitacion,
   });
 
   final Sesion sesion;
@@ -30,6 +31,9 @@ class ListasPantalla extends StatefulWidget {
   final Dictado dictado;
   final Actualizaciones actualizaciones;
   final Ajustes ajustes;
+
+  /// Código de un enlace por atender; se vacía al hacerlo.
+  final ValueNotifier<String?> invitacion;
 
   @override
   State<ListasPantalla> createState() => _ListasPantallaState();
@@ -40,6 +44,33 @@ class _ListasPantallaState extends State<ListasPantalla> {
   late final _listas = _repo.listas();
 
   String get _yo => widget.usuario.id;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.invitacion.addListener(_atenderInvitacion);
+    // Los diálogos no se pueden abrir hasta que la pantalla está montada.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _atenderInvitacion());
+  }
+
+  @override
+  void dispose() {
+    widget.invitacion.removeListener(_atenderInvitacion);
+    super.dispose();
+  }
+
+  Future<void> _atenderInvitacion() async {
+    final codigo = widget.invitacion.value;
+    if (codigo == null || !mounted) return;
+    widget.invitacion.value = null;
+    // Solo para proponer el nombre: no merece la pena esperar más.
+    final listas = await _repo
+        .listas()
+        .first
+        .timeout(const Duration(seconds: 2))
+        .catchError((Object _) => const <ListaCompra>[]);
+    if (mounted) await _unirse(listas, codigo);
+  }
 
   void _abrir(String id) => Navigator.push(
     context,
@@ -65,11 +96,12 @@ class _ListasPantallaState extends State<ListasPantalla> {
     _abrir(id);
   }
 
-  Future<void> _unirse(List<ListaCompra> listas) async {
+  Future<void> _unirse(List<ListaCompra> listas, [String? codigo]) async {
     final id = await showDialog<String>(
       context: context,
       builder: (_) => UnirseDialogo(
         repo: _repo,
+        codigo: codigo,
         // El que ya se usa en otra lista o, si no, el de Google.
         nombre: nombreEnListas(listas, _yo) ?? widget.usuario.nombre ?? '',
       ),

@@ -66,8 +66,9 @@ reinstalar la app. Solo hace falta internet para entrar la primera vez.
   de jamón", y separa los productos aunque se digan seguidos.
 - Repetir un producto pendiente suma la cantidad en vez de duplicarlo.
 - La app recuerda la unidad, el grupo y el precio de cada producto y los propone la próxima vez.
-- **Compartir**: quien creó la lista genera un código, que caduca a los 7 días, y lo envía.
-  La otra persona toca "Unirme a una lista" y lo escribe. Todos pueden cambiar la lista;
+- **Compartir**: quien creó la lista genera un código, que caduca a los 7 días, y envía
+  el enlace. Al tocarlo se abre la app en esa lista, o una página para descargarla; también se
+  puede escribir el código en "Unirme a una lista". Todos pueden cambiar la lista;
   solo quien la creó puede invitar, quitar a alguien o borrarla.
 - En el **perfil** se cambia el nombre que ven los demás y el modo claro u oscuro, y están la
   versión, las novedades y las actualizaciones.
@@ -96,9 +97,11 @@ lib/
   modelo/      Listas, grupos, artículos, unidades
   logica/      Agrupar, comparar nombres, cantidades, interpretar frases (sin Flutter ni Firebase)
   datos/       Repositorio y Sesion (interfaces) y su implementación con Firebase
+  enlaces/     Enlaces de invitación que abren la app
   voz/         Dictado (interfaz) y su implementación con el móvil
   version/     Avisos de versión nueva, a partir de las Releases de GitHub
   pantallas/   Interfaz
+docs/          Página de los enlaces de invitación (GitHub Pages)
 imagenes/      Icono de la app
 fuentes/       Letra Fredoka (licencia OFL)
 novedades.json Qué trae cada versión
@@ -155,6 +158,11 @@ de desarrollo, porque la conexión no va cifrada.
 El proyecto ya está configurado en `android/app/google-services.json`; ese archivo no es
 secreto, porque los datos los protegen las reglas. Al cambiar `firestore.rules` hay que
 publicarlas en la [consola](https://console.firebase.google.com/project/mercachonda-601d5/firestore/rules).
+
+### Enlaces de invitación
+
+Apuntan a `docs/unirse`, publicada con GitHub Pages (Settings → Pages → rama principal,
+carpeta `/docs`). Su botón abre la app con `mercachonda://unirse/<código>`.
 
 ### Publicar una versión
 

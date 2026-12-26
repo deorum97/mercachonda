@@ -15,12 +15,16 @@ class MercachondaApp extends StatelessWidget {
     required this.dictado,
     required this.actualizaciones,
     required this.ajustes,
+    required this.invitaciones,
   });
 
   final Future<Sesion> Function() conectar;
   final Dictado dictado;
   final Actualizaciones actualizaciones;
   final Ajustes ajustes;
+
+  /// Códigos de los enlaces con los que se abre la app.
+  final Stream<String> invitaciones;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -43,6 +47,7 @@ class MercachondaApp extends StatelessWidget {
         dictado: dictado,
         actualizaciones: actualizaciones,
         ajustes: ajustes,
+        invitaciones: invitaciones,
       ),
     ),
   );

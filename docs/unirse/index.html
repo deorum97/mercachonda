@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Te invitan a una lista · Mercachonda</title>
+<meta property="og:title" content="Te invitan a una lista de la compra">
+<meta property="og:description" content="Ábrela en Mercachonda">
+<meta property="og:image" content="https://deorum97.github.io/mercachonda/icono.png">
+<link rel="icon" href="../icono.png">
+<style>
+  :root { color-scheme: light dark; --fondo: #fff; --texto: #1c1826; --suave: #5d5868; --caja: #efe8ff; --boton: #5b2bc4; --sobre: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --fondo: #15131b; --texto: #f2eff7; --suave: #cbc5d6; --caja: #2a2734; --boton: #cbb5ff; --sobre: #2b1466; } }
+  body { margin: 0; padding: 32px 20px; background: var(--fondo); color: var(--texto); font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 400px; margin: auto; text-align: center; }
+  h1 { font-size: 26px; line-height: 1.25; }
+  p { color: var(--suave); }
+  a.boton { display: block; margin: 12px 0; padding: 14px; border-radius: 28px; border: 2px solid var(--boton); color: var(--boton); font-weight: 600; text-decoration: none; }
+  a.lleno { background: var(--boton); color: var(--sobre); }
+  .caja { margin-top: 28px; padding: 16px; border-radius: 24px; background: var(--caja); }
+  .caja p { margin: 0; }
+  #codigo { font-size: 28px; font-weight: 700; letter-spacing: 1px; user-select: all; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img src="../icono.png" width="96" height="96" alt="">
+  <div id="valida" hidden>
+    <h1>Te invitan a una lista de la compra</h1>
+    <p id="falta" hidden>Parece que aún no tienes Mercachonda, o que es una versión antigua. Descárgala, instálala y vuelve a esta página para abrir la lista.</p>
+    <a class="boton lleno" id="abrir">Abrir la lista</a>
+    <a class="boton" href="https://github.com/deorum97/mercachonda/releases/latest/download/mercachonda.apk">Descargar Mercachonda</a>
+    <div class="caja">
+      <p>Si no se abre, toca "Unirme a una lista" en la app y escribe este código:</p>
+      <div id="codigo"></div>
+    </div>
+    <p id="android" hidden>De momento, Mercachonda solo está para Android.</p>
+  </div>
+  <div id="invalida">
+    <h1>Este enlace no está completo</h1>
+    <p>Pide a quien te invitó que te lo envíe otra vez.</p>
+  </div>
+</main>
+<script>
+  // El código va tras "#", así que no llega a ningún servidor.
+  function mostrar() {
+    const codigo = location.hash.slice(1).toUpperCase();
+    const valido = /^[A-HJKMNP-Z2-9]{8}$/.test(codigo);
+    const ver = (id, si) => { document.getElementById(id).hidden = !si; };
+    ver('valida', valido);
+    ver('invalida', !valido);
+    if (!valido) return;
+    document.getElementById('codigo').textContent = codigo.slice(0, 4) + '-' + codigo.slice(4);
+    ver('falta', new URLSearchParams(location.search).has('falta'));
+    ver('android', !/Android/i.test(navigator.userAgent));
+    // Si la app no está, el navegador vuelve aquí con "?falta".
+    const vuelta = location.origin + location.pathname + '?falta#' + codigo;
+    document.getElementById('abrir').href = 'intent://unirse/' + codigo
+      + '#Intent;scheme=mercachonda;package=com.deorum97.mercachonda;S.browser_fallback_url='
+      + encodeURIComponent(vuelta) + ';end';
+  }
+  addEventListener('hashchange', mostrar);
+  mostrar();
+</script>
+</body>
+</html>

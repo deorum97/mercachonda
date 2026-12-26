@@ -61,11 +61,8 @@ class _CompartirPantallaState extends State<CompartirPantalla> {
         ShareParams(
           text:
               'Te invito a mi lista de la compra "${lista.nombre}" en '
-              'Mercachonda.\n\n'
-              'En la app, toca "Unirme a una lista" y escribe este código: '
-              '${invitacion.legible}\n\n'
-              'Si aún no la tienes, descárgala aquí: '
-              'https://github.com/deorum97/mercachonda/releases/latest',
+              'Mercachonda. Toca el enlace para entrar:\n\n'
+              '${invitacion.enlace}',
         ),
       );
 

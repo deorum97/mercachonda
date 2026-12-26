@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ajustes.dart';
 import 'app.dart';
 import 'datos/conexion_firebase.dart';
+import 'enlaces/enlaces.dart';
 import 'version/actualizaciones_github.dart';
 import 'voz/dictado_movil.dart';
 
@@ -16,6 +17,7 @@ Future<void> main() async {
       dictado: DictadoMovil(),
       actualizaciones: ActualizacionesGitHub(),
       ajustes: ajustes,
+      invitaciones: codigosDeEnlaces(),
     ),
   );
 }

@@ -8,9 +8,17 @@ import 'compartir_pantalla.dart';
 
 /// Pide el código de invitación. Se cierra con el id de la lista al entrar.
 class UnirseDialogo extends StatefulWidget {
-  const UnirseDialogo({super.key, required this.repo, required this.nombre});
+  const UnirseDialogo({
+    super.key,
+    required this.repo,
+    required this.nombre,
+    this.codigo,
+  });
 
   final Repositorio repo;
+
+  /// Si se llega con un enlace, que ya lo trae.
+  final String? codigo;
 
   /// Nombre propuesto.
   final String nombre;
@@ -20,7 +28,7 @@ class UnirseDialogo extends StatefulWidget {
 }
 
 class _UnirseDialogoState extends State<UnirseDialogo> {
-  final _codigo = TextEditingController();
+  late final _codigo = TextEditingController(text: widget.codigo);
   late final _nombre = TextEditingController(text: widget.nombre);
   var _ocupado = false;
   String? _error;
@@ -61,25 +69,29 @@ class _UnirseDialogoState extends State<UnirseDialogo> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Unirme a una lista'),
+    title: Text(
+      widget.codigo == null ? 'Unirme a una lista' : 'Te invitan a una lista',
+    ),
     scrollable: true,
     content: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          key: const ValueKey('codigo'),
-          controller: _codigo,
-          autofocus: true,
-          autocorrect: false,
-          enabled: !_ocupado,
-          textCapitalization: TextCapitalization.characters,
-          textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Código de invitación',
-            hintText: 'ABCD-2345',
+        if (widget.codigo == null) ...[
+          TextField(
+            key: const ValueKey('codigo'),
+            controller: _codigo,
+            autofocus: true,
+            autocorrect: false,
+            enabled: !_ocupado,
+            textCapitalization: TextCapitalization.characters,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'Código de invitación',
+              hintText: 'ABCD-2345',
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
         TextField(
           key: const ValueKey('nombre'),
           controller: _nombre,

@@ -33,10 +33,14 @@ void main() {
   late _ActualizacionesFalsas actualizaciones;
 
   late Ajustes ajustes;
+  late StreamController<String> invitaciones;
+  String? enlaceInicial;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ajustes = Ajustes();
+    invitaciones = StreamController.broadcast();
+    enlaceInicial = null;
     db = FakeFirebaseFirestore();
     repo = RepositorioFirebase(db, 'ana');
     dictado = _DictadoFalso();
@@ -55,6 +59,11 @@ void main() {
         dictado: dictado,
         actualizaciones: actualizaciones,
         ajustes: ajustes,
+        invitaciones: Stream.multi((oyente) {
+          if (enlaceInicial case final codigo?) oyente.add(codigo);
+          final escucha = invitaciones.stream.listen(oyente.add);
+          oyente.onCancel = escucha.cancel;
+        }),
       ),
     );
     await t.pumpAndSettle();
@@ -243,7 +252,7 @@ void main() {
     expect(find.text(invitacion.legible), findsOneWidget);
     await t.tap(find.text('Enviar invitación'));
     await t.pumpAndSettle();
-    expect(enviado.single, contains(invitacion.legible));
+    expect(enviado.single, contains(invitacion.enlace));
 
     await t.runAsync(
       () => RepositorioFirebase(db, 'bea').unirse(invitacion.codigo, 'Bea'),
@@ -366,6 +375,49 @@ void main() {
     }
   });
 
+  group('enlace de invitación', () {
+    late String codigo;
+    setUp(() async {
+      final bea = RepositorioFirebase(db, 'bea');
+      await bea.crearLista('l2', 'Piso');
+      await bea.invitar((await bea.lista('l2').first)!, 'Bea');
+      codigo = (await bea.lista('l2').first)!.invitacion!.codigo;
+    });
+
+    testWidgets('al arrancar pide el nombre y abre la lista', (t) async {
+      enlaceInicial = codigo;
+      await abrir(t);
+      expect(find.text('Te invitan a una lista'), findsOneWidget);
+      expect(find.byKey(const ValueKey('codigo')), findsNothing);
+      await t.enterText(find.byType(TextField), 'Ana');
+      await t.tap(find.text('Entrar'));
+      await t.pumpAndSettle();
+      expect(find.text('Piso'), findsOneWidget);
+      expect(find.text('La lista está vacía'), findsOneWidget);
+
+      // Con la app abierta en una lista, y sin volver a escribir el nombre.
+      invitaciones.add(codigo);
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Ana'), findsOneWidget);
+      await t.tap(find.text('Entrar'));
+      await t.pumpAndSettle();
+      expect(find.text('La lista está vacía'), findsOneWidget);
+    });
+
+    testWidgets('espera a que se entre en la cuenta', (t) async {
+      sesion.actual = null;
+      enlaceInicial = codigo;
+      await abrir(t);
+      expect(find.textContaining('Te invitan a una lista'), findsOneWidget);
+      sesion.cambiar(_ana);
+      await t.pumpAndSettle();
+      expect(find.text('Te invitan a una lista'), findsOneWidget);
+      await t.tap(find.text('Cancelar'));
+      await t.pumpAndSettle();
+      expect(find.text('Aún no tienes listas'), findsOneWidget);
+    });
+  });
+
   testWidgets('crear un grupo, sin repetir nombres', (t) async {
     await abrirCasa(t);
     await t.tap(find.byTooltip('Grupos'));
@@ -397,6 +449,7 @@ void main() {
         dictado: dictado,
         actualizaciones: actualizaciones,
         ajustes: ajustes,
+        invitaciones: const Stream.empty(),
       ),
     );
     await t.pumpAndSettle();
@@ -412,6 +465,7 @@ void main() {
         dictado: dictado,
         actualizaciones: actualizaciones,
         ajustes: ajustes,
+        invitaciones: const Stream.empty(),
       ),
     );
     await t.pumpAndSettle();

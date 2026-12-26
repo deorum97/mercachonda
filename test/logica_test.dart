@@ -69,6 +69,22 @@ void main() {
     }
   });
 
+  test('enlaces de invitación', () {
+    final nueva = Invitacion.nueva();
+    String? leer(String enlace) => Invitacion.leerEnlace(Uri.parse(enlace));
+    expect(leer(nueva.enlace), nueva.codigo);
+    expect(leer('mercachonda://unirse/ABCD2345'), 'ABCD2345');
+    for (final malo in [
+      'mercachonda://unirse/',
+      'mercachonda://otra/ABCD2345',
+      'mercachonda://unirse/ABCD2345/mas',
+      'https://example.com/mercachonda/unirse/#ABCD2345',
+      'https://deorum97.github.io/mercachonda/unirse/',
+    ]) {
+      expect(leer(malo), isNull, reason: malo);
+    }
+  });
+
   test('leer y escribir precios', () {
     for (final (texto, centimos) in [
       ('1,20', 120),

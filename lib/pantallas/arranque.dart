@@ -19,12 +19,14 @@ class Arranque extends StatefulWidget {
     required this.dictado,
     required this.actualizaciones,
     required this.ajustes,
+    required this.invitaciones,
   });
 
   final Future<Sesion> Function() conectar;
   final Dictado dictado;
   final Actualizaciones actualizaciones;
   final Ajustes ajustes;
+  final Stream<String> invitaciones;
 
   @override
   State<Arranque> createState() => _ArranqueState();
@@ -39,15 +41,25 @@ class _ArranqueState extends State<Arranque> {
   Usuario? _usuario;
   StreamSubscription<Usuario?>? _escucha;
 
+  /// Código de un enlace que aún no se ha atendido: espera a que haya sesión.
+  final _invitacion = ValueNotifier<String?>(null);
+  late final StreamSubscription<String> _escuchaInvitaciones;
+
   @override
   void initState() {
     super.initState();
+    _escuchaInvitaciones = widget.invitaciones.listen(
+      (codigo) => _invitacion.value = codigo,
+      onError: (Object error) => debugPrint('Fallo de los enlaces: $error'),
+    );
     _conectar();
   }
 
   @override
   void dispose() {
     _escucha?.cancel();
+    _escuchaInvitaciones.cancel();
+    _invitacion.dispose();
     super.dispose();
   }
 
@@ -108,7 +120,7 @@ class _ArranqueState extends State<Arranque> {
     final sesion = _sesion;
     if (sesion == null || !_comprobado) return const Scaffold(body: Cargando());
     return switch (_usuario) {
-      null => EntrarPantalla(sesion: sesion),
+      null => EntrarPantalla(sesion: sesion, invitacion: _invitacion),
       final usuario => ListasPantalla(
         key: ValueKey(usuario.id),
         sesion: sesion,
@@ -116,6 +128,7 @@ class _ArranqueState extends State<Arranque> {
         dictado: widget.dictado,
         actualizaciones: widget.actualizaciones,
         ajustes: widget.ajustes,
+        invitacion: _invitacion,
       ),
     };
   }

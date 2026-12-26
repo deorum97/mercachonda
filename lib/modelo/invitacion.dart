@@ -29,6 +29,21 @@ class Invitacion {
   /// "ABCD-2345"
   String get legible => '${codigo.substring(0, 4)}-${codigo.substring(4)}';
 
+  static const _web = 'https://deorum97.github.io/mercachonda/unirse/';
+
+  /// Abre la app o, si no está instalada, una página para descargarla
+  /// (`docs/unirse`). El código va tras "#" para que no llegue al servidor.
+  String get enlace => '$_web#$codigo';
+
+  /// Código de un [enlace], o del que usa esa página para abrir la app:
+  /// `mercachonda://unirse/ABCD2345`.
+  static String? leerEnlace(Uri enlace) => switch (enlace) {
+    Uri(scheme: 'mercachonda', host: 'unirse', pathSegments: [final codigo]) =>
+      leerCodigo(codigo),
+    _ when '$enlace'.startsWith(_web) => leerCodigo(enlace.fragment),
+    _ => null,
+  };
+
   /// Código tal como lo escribe una persona, con guiones, espacios o
   /// minúsculas. `null` si no puede ser un código.
   static String? leerCodigo(String texto) {
