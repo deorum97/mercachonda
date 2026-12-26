@@ -18,6 +18,7 @@ Descárgala solo desde aquí.
 
 | Versión | Qué trajo |
 |---|---|
+| [1.7.0](https://github.com/deorum97/mercachonda/releases/tag/v1.7.0) | Invitar con un enlace que abre la app en la lista |
 | [1.6.0](https://github.com/deorum97/mercachonda/releases/tag/v1.6.0) | Un color por grupo, modo oscuro, pantalla de perfil e icono propio |
 | [1.5.0](https://github.com/deorum97/mercachonda/releases/tag/v1.5.0) | Compartir listas con un código de invitación |
 | [1.4.0](https://github.com/deorum97/mercachonda/releases/tag/v1.4.0) | La app descarga las versiones nuevas y abre el instalador |

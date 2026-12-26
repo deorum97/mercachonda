@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.7.0",
+    "novedades": [
+      "Al compartir una lista se envía un enlace: quien lo toque puede abrirla directamente en la app.",
+      "Si no tiene Mercachonda, el enlace le ofrece descargarla."
+    ]
+  },
+  {
     "version": "1.6.0",
     "novedades": [
       "Nuevo aspecto: cada grupo y cada lista tienen su color, y las cantidades se leen mejor.",
