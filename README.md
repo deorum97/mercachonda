@@ -262,3 +262,14 @@ versión ya estaba publicada, solo pasa los tests. El botón **Descargar APK** a
 El APK se firma con `android/app/desarrollo.jks`, una clave fija **solo para pruebas** que permite
 actualizar sin desinstalar. Es pública, así que no garantiza quién hizo un APK. Para Google Play
 habrá que crear otra y no subirla nunca.
+
+---
+
+## Licencia
+
+© 2026 deorum97. **Todos los derechos reservados.**
+
+Puedes descargar e instalar la app, pero el código no se puede copiar, modificar, redistribuir ni
+presentar como propio sin permiso por escrito. Consulta [LICENSE](LICENSE).
+
+La letra Fredoka y las librerías que usa la app conservan sus propias licencias.
