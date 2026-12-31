@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ajustes.dart';
 import '../datos/nombre_propio.dart';
 import '../datos/repositorio.dart';
 import '../logica/cantidad.dart';
@@ -26,12 +27,14 @@ class ListaPantalla extends StatefulWidget {
     required this.repo,
     required this.nombre,
     required this.dictado,
+    required this.ajustes,
     required this.listaId,
   });
 
   final Repositorio repo;
   final NombrePropio nombre;
   final Dictado dictado;
+  final Ajustes ajustes;
   final String listaId;
 
   @override
@@ -53,8 +56,37 @@ class _ListaPantallaState extends State<ListaPantalla> {
   /// Avisos dentro de la zona de productos, para no tapar la barra de añadir.
   final _avisos = GlobalKey<ScaffoldMessengerState>();
 
+  static const _sinGrupo = 'sin grupo';
+  static const _cogido = 'cogido';
+
+  /// Tarjetas de las que solo se ve el título.
+  final _encogidos = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _leerEncogidos();
+  }
+
+  Future<void> _leerEncogidos() async {
+    final guardados = await widget.ajustes.encogidos(_listaId);
+    if (mounted) setState(() => _encogidos.addAll(guardados));
+  }
+
+  void _encoger(String tarjeta, bool encoger) {
+    if (_encogidos.contains(tarjeta) == encoger) return;
+    setState(
+      () => encoger ? _encogidos.add(tarjeta) : _encogidos.remove(tarjeta),
+    );
+    widget.ajustes.guardarEncogidos(_listaId, _encogidos);
+  }
+
   void _anadir(ListaCompra lista, List<Articulo> actuales, Articulo nuevo) {
     final repetido = buscarRepetido(actuales, nuevo.nombre, nuevo.unidad);
+    // Si su grupo está encogido se abre, para que se vea lo añadido.
+    final grupoId = nuevo.grupoId ?? repetido?.grupoId;
+    final existe = lista.grupos.any((g) => g.id == grupoId);
+    _encoger(existe ? grupoId! : _sinGrupo, false);
     if (repetido == null) {
       guardar(context, _repo.crearArticulos(_listaId, [nuevo]));
     } else {
@@ -290,7 +322,9 @@ class _ListaPantallaState extends State<ListaPantalla> {
       children: [
         for (final seccion in organizada.pendientes)
           _Tarjeta(
-            key: ValueKey(seccion.grupo?.id ?? 'sin grupo'),
+            key: ValueKey(seccion.grupo?.id ?? _sinGrupo),
+            encogida: _encogidos.contains(seccion.grupo?.id ?? _sinGrupo),
+            alEncoger: (si) => _encoger(seccion.grupo?.id ?? _sinGrupo, si),
             // Según su puesto en la lista de grupos, para que no cambie de
             // color cuando otro se queda vacío.
             colores: switch (seccion.grupo) {
@@ -307,9 +341,12 @@ class _ListaPantallaState extends State<ListaPantalla> {
           ),
         if (cogidos.isNotEmpty)
           _Tarjeta(
-            key: const ValueKey('cogido'),
+            key: const ValueKey(_cogido),
+            encogida: _encogidos.contains(_cogido),
+            alEncoger: (si) => _encoger(_cogido, si),
             colores: ColorTarjeta.neutro(context),
-            titulo: 'Cogido (${cogidos.length})',
+            titulo: 'Cogido',
+            contar: true,
             menu: PopupMenuButton<void Function()>(
               tooltip: 'Opciones de lo cogido',
               onSelected: (accion) => accion(),
@@ -337,41 +374,78 @@ class _Tarjeta extends StatelessWidget {
     required this.colores,
     required this.titulo,
     required this.filas,
+    required this.encogida,
+    required this.alEncoger,
+    this.contar = false,
     this.menu,
   });
 
   final ColorTarjeta colores;
+
+  /// Sin título no se puede encoger.
   final String? titulo;
   final Widget? menu;
   final List<Widget> filas;
+  final bool encogida;
+  final ValueChanged<bool> alEncoger;
+
+  /// Si enseña siempre cuántos hay, y no solo al encogerse.
+  final bool contar;
 
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
     color: colores.fondo,
+    clipBehavior: Clip.antiAlias,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (titulo case final titulo?)
           Row(
             children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Text(
-                    titulo,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: colores.titulo,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _cabecera(context, titulo)),
               ?menu,
             ],
           ),
-        ...filas,
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: Column(children: [if (titulo == null || !encogida) ...filas]),
+        ),
       ],
+    ),
+  );
+
+  Widget _cabecera(BuildContext context, String titulo) => Semantics(
+    button: true,
+    expanded: !encogida,
+    child: InkWell(
+      onTap: () => alEncoger(!encogida),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  contar || encogida ? '$titulo (${filas.length})' : titulo,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colores.titulo,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              AnimatedRotation(
+                turns: encogida ? 0 : 0.5,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Icons.expand_more, color: colores.titulo),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

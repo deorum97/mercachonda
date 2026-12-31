@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.8.0",
+    "novedades": [
+      "Toca el nombre de un grupo para encogerlo y ver solo cuántos productos tiene. Tócalo otra vez para abrirlo.",
+      "También funciona con lo que ya has cogido, y la app recuerda cómo lo dejaste."
+    ]
+  },
+  {
     "version": "1.7.1",
     "novedades": [
       "Al compartir o entrar en una lista se usa el nombre de tu perfil: solo te lo pregunta la primera vez."

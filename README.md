@@ -73,6 +73,7 @@ descargar el APK e instalarlo encima. En los dos casos se conservan la sesión y
 | Cambiar el nombre, la cantidad, el precio o el grupo | Mantenlo pulsado o toca su cantidad |
 | Borrarlo | Deslízalo a la izquierda. Se puede deshacer |
 | Añadir por voz | Toca el micrófono y habla |
+| Encoger o abrir un grupo | Toca su nombre |
 | Ordenar los grupos | Entra en Grupos y arrástralos |
 | Cambiar tu nombre o el modo oscuro | Entra en el perfil, arriba a la derecha en "Mis listas" |
 
@@ -88,6 +89,10 @@ pero solo quien la creó puede invitar, quitar a alguien o borrarla.
 
 ## 📝 Versiones
 
+### [1.8.0](https://github.com/deorum97/mercachonda/releases/tag/v1.8.0) · 31/12/2026
+- Toca el nombre de un grupo para encogerlo y ver solo cuántos productos tiene. Tócalo otra vez para abrirlo.
+- También funciona con lo que ya has cogido, y la app recuerda cómo lo dejaste.
+
 ### [1.7.1](https://github.com/deorum97/mercachonda/releases/tag/v1.7.1) · 26/12/2026
 - Al compartir o entrar en una lista se usa el nombre de tu perfil: solo te lo pregunta la primera vez.
 
@@ -101,13 +106,13 @@ pero solo quien la creó puede invitar, quitar a alguien o borrarla.
 - Nueva pantalla de perfil: cambia el nombre que ven los demás y consulta la versión, las novedades y las actualizaciones.
 - La app estrena icono.
 
+<details>
+<summary><b>Versiones anteriores</b></summary>
+
 ### [1.5.0](https://github.com/deorum97/mercachonda/releases/tag/v1.5.0) · 25/12/2026
 - Comparte tus listas: crea un código, envíalo y los cambios de todos se ven al momento.
 - Para entrar en la lista de otra persona, toca "Unirme a una lista" y escribe su código.
 - Puedes ver quién está en cada lista, quitar a alguien o salir de ella.
-
-<details>
-<summary><b>Versiones anteriores</b></summary>
 
 ### [1.4.0](https://github.com/deorum97/mercachonda/releases/tag/v1.4.0) · 25/12/2026
 - Las versiones nuevas se descargan dentro de la app, sin pasar por GitHub.

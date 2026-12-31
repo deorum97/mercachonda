@@ -51,4 +51,26 @@ class Ajustes extends ValueNotifier<ThemeMode> {
       debugPrint('No se ha podido guardar el ajuste: $error');
     }
   }
+
+  static String _claveEncogidos(String listaId) => 'encogidos_$listaId';
+
+  /// Grupos de la lista que se ven solo con su nombre.
+  Future<Set<String>> encogidos(String listaId) async {
+    try {
+      final datos = await SharedPreferences.getInstance();
+      return {...?datos.getStringList(_claveEncogidos(listaId))};
+    } catch (error) {
+      debugPrint('No se han podido leer los ajustes: $error');
+      return {};
+    }
+  }
+
+  Future<void> guardarEncogidos(String listaId, Set<String> grupos) async {
+    try {
+      final datos = await SharedPreferences.getInstance();
+      await datos.setStringList(_claveEncogidos(listaId), [...grupos]);
+    } catch (error) {
+      debugPrint('No se ha podido guardar el ajuste: $error');
+    }
+  }
 }

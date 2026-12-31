@@ -82,6 +82,7 @@ class _ListasPantallaState extends State<ListasPantalla> {
         repo: _repo,
         nombre: _nombre,
         dictado: widget.dictado,
+        ajustes: widget.ajustes,
         listaId: id,
       ),
     ),

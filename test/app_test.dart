@@ -128,6 +128,50 @@ void main() {
     expect(find.text('Cogido (1)'), findsNothing);
   });
 
+  testWidgets('encoger un grupo al tocar su nombre', (t) async {
+    await abrirCasa(t);
+    await t.runAsync(
+      () => repo.crearArticulos('l1', const [
+        Articulo(id: 'p', nombre: 'Peras', grupoId: 'f'),
+        Articulo(id: 'u', nombre: 'Uvas', grupoId: 'f'),
+        Articulo(id: 'n', nombre: 'Pan'),
+      ]),
+    );
+    await t.pumpAndSettle();
+    final abierta = t.getRect(find.text('Pan'));
+
+    await t.tap(find.text('Frutería'));
+    await t.pumpAndSettle();
+    expect(find.text('Frutería (2)'), findsOneWidget);
+    expect(find.text('Peras'), findsNothing);
+    expect(find.text('Pan'), findsOneWidget);
+
+    // Se recuerda al salir y volver.
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Casa'));
+    await t.pumpAndSettle();
+    expect(find.text('Peras'), findsNothing);
+
+    await t.tap(find.text('Frutería (2)'));
+    await t.pumpAndSettle();
+    expect(find.text('Peras'), findsOneWidget);
+    expect(find.text('Uvas'), findsOneWidget);
+    expect(t.getRect(find.text('Pan')), abierta);
+
+    // Lo cogido también, y al añadir a un grupo encogido se abre.
+    await t.tap(find.text('Pan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cogido (1)'));
+    await t.pumpAndSettle();
+    expect(find.text('Pan'), findsNothing);
+    await t.tap(find.text('Frutería'));
+    await t.pumpAndSettle();
+    await anadir(t, 'peras');
+    expect(find.text('Peras'), findsOneWidget);
+    expect(find.text('Pan'), findsNothing);
+  });
+
   testWidgets('repetir un producto suma, o lo reactiva si estaba cogido', (
     t,
   ) async {
